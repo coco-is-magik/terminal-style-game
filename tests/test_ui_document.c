@@ -811,11 +811,10 @@ static void test_right_to_left_content_is_refused_at_ingest(void **state) {
     assert_ui_save_committed(ui_document_save_as(&document, path));
     (void)rewrite_content_line(path, "MISSIONS", "\xD7\x90");
 
-    assert_int_equal(ui_document_load_diagnosed(&loaded, path, &diagnostic),
-                     UI_DOCUMENT_INVALID_CONTENT);
-    assert_int_equal(diagnostic.text_result, UI_TEXT_RIGHT_TO_LEFT);
-    assert_int_equal(diagnostic.column, 8U);
-    assert_int_equal(diagnostic.codepoint, 0x05D0U);
+    /* Right-to-left content loads and round-trips now that the writer lays it out (D-C lifted). */
+    assert_int_equal(ui_document_load_diagnosed(&loaded, path, &diagnostic), UI_DOCUMENT_OK);
+    assert_string_equal(ui_document_find_element(&loaded, 3U)->content, "\xD7\x90");
+    assert_ui_save_committed(ui_document_save(&loaded));
     assert_int_equal(unlink(path), 0);
 }
 

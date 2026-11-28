@@ -23,7 +23,9 @@ boundary, Backspace and capacity decisions headlessly (no callers yet, by design
 adopts an installed face **only when that set contains every printable ASCII codepoint**, checked against
 the set's bytes rather than the manifest's `coverage=` line, so a CJK-only face cannot turn the menus
 into sentinels; and authored `UiDocument` content is now **validated UTF-8** — strict encoding, no
-control or format characters, no backslash, no right-to-left text (a recorded refusal, D-C), with a
+control or format characters, no backslash, and — since the drawing side learned to lay out and mirror it —
+right-to-left text is accepted rather than refused (D-C was lifted; bracket *pairing* is still not
+implemented and says so in `ui_text.h`), with a
 refusal naming the line, column and codepoint because a refusal nobody can locate cannot be fixed.
 The editor's own fields gained the caret outcome 3 assumed they had: Left/Right move by cluster (and
 still decrease/increase a value outside a text field), Shift extends a selection, Backspace deletes
@@ -37,12 +39,22 @@ produce is drawn in the editor with its reason and byte offset, so a refused key
 like nothing happening.
 `TSG-ASSET-ENV-0001` now names the surface (`world`/`ui`) and keeps a separate report
 state per face, because one state serving both would re-report the same gaps forever. On the migrated
-host: `make all`, `make test` (**97 runners / 1091 tests, 0 failures**), `make matrix` (7/7),
+host: `make all`, `make test` (**98 runners / 1105 tests, 0 failures**), `make matrix` (7/7),
 `standards-core` 6/6, `make style`, `make check-ui-workbench-frame` (checksums match) and the
-containerised leak gate (`memcheck-clean`) all pass. V1-6's eight increments have all landed; what
-remains is the native acceptance this host cannot run (Linux/Windows keyboard, clipboard, CJK IME), plus the native
-keyboard/clipboard/CJK-IME acceptance that this environment cannot run. Records, decisions and
-deviations are in [`V1_6_TEXT_Q1_PLAN_2026-11-25.md`](V1_6_TEXT_Q1_PLAN_2026-11-25.md).
+containerised leak gate (`memcheck-clean`) all pass. V1-6's eight increments have all landed. Native Linux acceptance is **verified**:
+`make display-acceptance-linux` passes here (X11 window, OpenGL, XTest input, screenshot, 675 frames).
+Two items are open work this host can do — typing into the editor's fields through that driver, and a
+foreign clipboard owner the driver can provide. Three are marked **Must do**: a CJK IME, a real CJK face
+for the budgets, and Windows — and only the last is a hardware limit. The grouping, with the checklist
+that must precede the marker, is in
+[`PLATFORM_VERIFICATION_PROFILES.md`](PLATFORM_VERIFICATION_PROFILES.md#what-is-verified-natively-on-this-host),
+and the mistake that made it necessary is in
+[`handoffs/2026-11-25-false-unrunnable-claim.md`](handoffs/2026-11-25-false-unrunnable-claim.md).
+The bidi subset D-C deferred has been started and needs no native acceptance: `src/text_bidi.*` resolves
+paragraph direction and levels 0-2 and applies rule L2, with the subset's limits stated in its header;
+wiring it into the cell writer and then lifting the ingest refusal are the two steps that remain.
+Records, decisions and deviations are in
+[`V1_6_TEXT_Q1_PLAN_2026-11-25.md`](V1_6_TEXT_Q1_PLAN_2026-11-25.md).
 
 **2026-11-25 — host migration.** The working tree was copied to a different machine. History, tracked
 files and the older baseline were intact; the copied `build/` artifacts were not usable (compiled for

@@ -236,6 +236,9 @@ the editor or game-making experience is feature-complete.
   investigations, archived roadmap text, and superseded handoffs.
 - [`handoff.md`](handoff.md) is retained as a compatibility pointer. Use
   [`CURRENT_STATUS.md`](CURRENT_STATUS.md) as the current handoff authority.
+- [`handoffs/2026-11-25-false-unrunnable-claim.md`](handoffs/2026-11-25-false-unrunnable-claim.md)
+  — **read this before calling any gate un-runnable.** A whole phase recorded native acceptance as
+  impossible on a host that passes it; the write-up has the checklist that prevents the repeat.
 - Top-level `docs/` is reserved for current authority, stable standards, active
   inventories, and small compatibility pointers.
 
@@ -247,6 +250,11 @@ the editor or game-making experience is feature-complete.
   behavior.
 - Record verification evidence with exact commands, reviews, or manual checks
   before calling behavior Verified.
+- **Never record a gate as un-runnable without running it first and grepping for
+  earlier evidence.** Say *what proved it cannot run* (the failed command, the
+  absent package, the missing file) and name the category: hardware, software
+  not installed, data missing, work not written, or another OS. See
+  [`PLATFORM_VERIFICATION_PROFILES.md`](PLATFORM_VERIFICATION_PROFILES.md#verification-rule--read-before-recording-anything-as-impossible).
 - Update [`CURRENT_STATUS.md`](CURRENT_STATUS.md), [`FEATURE_ROADMAP.md`](FEATURE_ROADMAP.md),
   and [`TODO.md`](TODO.md) according to their separate roles instead of mixing
   roadmap order, future ideas, and active handoff notes.

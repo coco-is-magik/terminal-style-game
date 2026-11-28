@@ -109,17 +109,22 @@ static void test_bidi_formatting_is_a_control_not_text(void **state) {
     assert_int_equal(diagnostic.codepoint, 0x202EU);
 }
 
-static void test_right_to_left_is_refused_with_its_own_reason(void **state) {
+/* Right-to-left text is *accepted* since the drawing side learned to lay it out (D-C lifted). The rule that
+   survives is about invisible controls, not about scripts: a Hebrew label is text, a bidi override is not. */
+static void test_right_to_left_is_accepted_and_controls_still_are_not(void **state) {
     UiTextDiagnostic diagnostic;
     (void)state;
 
-    /* U+05D0 HEBREW LETTER ALEF and U+0627 ARABIC LETTER ALEF: valid UTF-8, visible characters, and
-       text this phase will not draw backwards. Refusing them is a recorded deviation (D-C). */
-    assert_int_equal(ui_text_check_cstr("\xD7\x90", &diagnostic), UI_TEXT_RIGHT_TO_LEFT);
-    assert_int_equal(diagnostic.codepoint, 0x05D0U);
-    assert_int_equal(ui_text_check_cstr("A\xD8\xA7", &diagnostic), UI_TEXT_RIGHT_TO_LEFT);
-    assert_int_equal(diagnostic.offset, 1U);
-    assert_int_equal(diagnostic.codepoint, 0x0627U);
+    /* U+05D0 HEBREW LETTER ALEF and U+0627 ARABIC LETTER ALEF: valid UTF-8, visible characters, and now
+       text this application draws. */
+    assert_int_equal(ui_text_check_cstr("\xD7\x90", &diagnostic), UI_TEXT_OK);
+    assert_int_equal(ui_text_check_cstr("A\xD8\xA7", &diagnostic), UI_TEXT_OK);
+    /* Mixed directions in one label are ordinary text, not a special case. */
+    assert_int_equal(ui_text_check_cstr("HP \xD7\x90\xD7\x91 42", &diagnostic), UI_TEXT_OK);
+    /* A right-to-left override is still a control: it reorders invisibly, which no label should do. */
+    assert_int_equal(ui_text_check("\xD7\x90\xE2\x80\xAE", 5U, &diagnostic), UI_TEXT_CONTROL);
+    assert_int_equal(diagnostic.codepoint, 0x202EU);
+    assert_int_equal(diagnostic.offset, 2U);
 }
 
 static void test_backslash_is_refused_because_the_format_cannot_carry_it(void **state) {
@@ -188,7 +193,7 @@ int main(void) {
         cmocka_unit_test(test_malformed_names_the_byte_offset),
         cmocka_unit_test(test_control_characters_are_refused_by_position),
         cmocka_unit_test(test_bidi_formatting_is_a_control_not_text),
-        cmocka_unit_test(test_right_to_left_is_refused_with_its_own_reason),
+        cmocka_unit_test(test_right_to_left_is_accepted_and_controls_still_are_not),
         cmocka_unit_test(test_backslash_is_refused_because_the_format_cannot_carry_it),
         cmocka_unit_test(test_cluster_longer_than_a_cell_is_refused),
         cmocka_unit_test(test_unusable_arguments_are_refused),

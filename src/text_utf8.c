@@ -81,13 +81,11 @@ const char *text_utf8_class_name(TextUtf8Class class_) {
     switch (class_) {
     case TEXT_UTF8_CLASS_PLAIN: return "PLAIN";
     case TEXT_UTF8_CLASS_CONTROL: return "CONTROL";
-    case TEXT_UTF8_CLASS_RIGHT_TO_LEFT: return "RIGHT_TO_LEFT";
     }
     return "UNKNOWN";
 }
 
 TextUtf8Class text_utf8_classify(uint32_t codepoint) {
-    const utf8proc_property_t *property;
     utf8proc_category_t category;
 
     if (codepoint > 0x10FFFFU) return TEXT_UTF8_CLASS_CONTROL;
@@ -97,11 +95,48 @@ TextUtf8Class text_utf8_classify(uint32_t codepoint) {
         if (codepoint == 0x200CU || codepoint == 0x200DU) return TEXT_UTF8_CLASS_PLAIN;
         return TEXT_UTF8_CLASS_CONTROL;
     }
-    property = utf8proc_get_property((utf8proc_int32_t)codepoint);
-    if (!property) return TEXT_UTF8_CLASS_CONTROL;
-    if (property->bidi_class == UTF8PROC_BIDI_CLASS_R ||
-        property->bidi_class == UTF8PROC_BIDI_CLASS_AL) return TEXT_UTF8_CLASS_RIGHT_TO_LEFT;
+    if (!utf8proc_get_property((utf8proc_int32_t)codepoint)) return TEXT_UTF8_CLASS_CONTROL;
     return TEXT_UTF8_CLASS_PLAIN;
+}
+
+const char *text_utf8_bidi_class_name(TextUtf8BidiClass class_) {
+    switch (class_) {
+    case TEXT_UTF8_BIDI_L: return "L";
+    case TEXT_UTF8_BIDI_R: return "R";
+    case TEXT_UTF8_BIDI_AL: return "AL";
+    case TEXT_UTF8_BIDI_EN: return "EN";
+    case TEXT_UTF8_BIDI_AN: return "AN";
+    case TEXT_UTF8_BIDI_NEUTRAL: return "NEUTRAL";
+    }
+    return "UNKNOWN";
+}
+
+bool text_utf8_bidi_is_right_to_left(TextUtf8BidiClass class_) {
+    return class_ == TEXT_UTF8_BIDI_R || class_ == TEXT_UTF8_BIDI_AL;
+}
+
+TextUtf8BidiClass text_utf8_bidi_class(uint32_t codepoint) {
+    const utf8proc_property_t *property;
+
+    if (codepoint > 0x10FFFFU) return TEXT_UTF8_BIDI_NEUTRAL;
+    property = utf8proc_get_property((utf8proc_int32_t)codepoint);
+    if (!property) return TEXT_UTF8_BIDI_NEUTRAL;
+    switch (property->bidi_class) {
+    case UTF8PROC_BIDI_CLASS_L: return TEXT_UTF8_BIDI_L;
+    case UTF8PROC_BIDI_CLASS_R: return TEXT_UTF8_BIDI_R;
+    case UTF8PROC_BIDI_CLASS_AL: return TEXT_UTF8_BIDI_AL;
+    case UTF8PROC_BIDI_CLASS_EN: return TEXT_UTF8_BIDI_EN;
+    case UTF8PROC_BIDI_CLASS_AN: return TEXT_UTF8_BIDI_AN;
+    default: return TEXT_UTF8_BIDI_NEUTRAL;
+    }
+}
+
+bool text_utf8_bidi_mirrored(uint32_t codepoint) {
+    const utf8proc_property_t *property;
+
+    if (codepoint > 0x10FFFFU) return false;
+    property = utf8proc_get_property((utf8proc_int32_t)codepoint);
+    return property != NULL && property->bidi_mirrored != 0U;
 }
 
 TextUtf8Result text_utf8_next_codepoint(const char *bytes, size_t size, size_t *offset,

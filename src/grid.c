@@ -25,6 +25,7 @@
 #include "grid.h"        /* Grid struct, Cell struct, function declarations */
 #include "checked_size.h"
 #include "text_utf8.h"   /* cluster decode — one cluster, one cell */
+#include "text_bidi.h"   /* the UAX#9 subset — one row, one visual order */
 #include <stdlib.h>       /* malloc(), free(), calloc() */
 #include <string.h>       /* strlen() */
 
@@ -246,10 +247,44 @@ bool grid_get(Grid *grid, int x, int y, Cell *out_cell) {
  * @param fg    Foreground colour for all characters
  * @param bg    Background colour for all characters
  */
+/* Write one buffered row in visual order.
+ *
+ * The buffer holds one *cluster* per cell, and a cluster's first codepoint is what decides its direction, so
+ * the bidi pass works on those codepoints and hands back a permutation of the clusters. For a left-to-right
+ * row the permutation is the identity, which is what keeps ASCII output byte-identical.
+ */
+static bool grid_print_row(Grid *grid, int x, int y, const uint32_t *clusters, size_t count,
+                           SDL_Color fg, SDL_Color bg) {
+    size_t order[TEXT_BIDI_MAX_RUN];
+    unsigned char levels[TEXT_BIDI_MAX_RUN];
+    TextBidiDirection paragraph;
+    size_t written;
+    size_t i;
+
+    if (count == 0U) return true;
+    paragraph = text_bidi_paragraph_direction(clusters, count);
+    written = text_bidi_order(clusters, count, paragraph, order, TEXT_BIDI_MAX_RUN);
+    if (written != count) return false; /* the row exceeded what this module will order */
+    if (text_bidi_levels(clusters, count, paragraph, levels, TEXT_BIDI_MAX_RUN) != count) return false;
+    for (i = 0U; i < count; i++) {
+        uint32_t codepoint = clusters[order[i]];
+        /* Rule L4: drawn mirrored when the resolved level is odd and the character has a partner. A bracket
+           inside a right-to-left run opens the other way round; outside one it is untouched. */
+        if ((levels[order[i]] & 1U) != 0U && text_bidi_mirrors(codepoint))
+            codepoint = text_bidi_mirror(codepoint);
+        grid_set(grid, x + (int)i, y, (uint16_t)codepoint, fg, bg);
+    }
+    return true;
+}
+
 bool grid_print(Grid *grid, int x, int y, const char *text, SDL_Color fg, SDL_Color bg) {
+    /* Zero-initialised so no path can hand the row writer a slot the loop did not fill. The cost is a
+       couple of kilobytes cleared per string, which is nothing beside drawing the cells it feeds. */
+    uint32_t clusters[TEXT_BIDI_MAX_RUN] = {0};
+    size_t count = 0U;
     size_t offset = 0U;
     size_t size;
-    int cx = x;   /* Current column cursor */
+    int cx = x;   /* column where the buffered chunk starts */
     int cy = y;   /* Current row cursor */
 
     if (!grid || !text) return false;
@@ -260,7 +295,10 @@ bool grid_print(Grid *grid, int x, int y, const char *text, SDL_Color fg, SDL_Co
         size_t length = 0U;
 
         if (text[offset] == '\n') {
-            /* Newline: reset column to start X, advance row by 1 */
+            /* Only call the writer with a row it can read: `count == 0` would hand it an uninitialised
+               buffer, which is exactly the kind of thing a static analyser is right to refuse. */
+            if (count > 0U && !grid_print_row(grid, cx, cy, clusters, count, fg, bg)) return false;
+            count = 0U;
             cx = x;
             cy++;
             offset++;
@@ -277,8 +315,14 @@ bool grid_print(Grid *grid, int x, int y, const char *text, SDL_Color fg, SDL_Co
            rather than truncated: truncating 0x1F600 to 0xF600 would draw a different character and
            call it success. */
         if (codepoint > 0xFFFFU) return false;
-        grid_set(grid, cx, cy, (uint16_t)codepoint, fg, bg);
-        cx++;   /* Advance column */
+        /* A row longer than the reorder buffer is flushed in chunks: a bidi run split across a chunk
+           boundary is ordered as two runs, which is the honest limit of a cell row this long. */
+        if (count == TEXT_BIDI_MAX_RUN) {
+            if (!grid_print_row(grid, cx, cy, clusters, count, fg, bg)) return false;
+            cx += (int)count;
+            count = 0U;
+        }
+        clusters[count++] = codepoint;
     }
-    return true;
+    return count == 0U || grid_print_row(grid, cx, cy, clusters, count, fg, bg);
 }

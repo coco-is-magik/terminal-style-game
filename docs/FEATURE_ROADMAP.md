@@ -541,7 +541,7 @@ Q4 reviews the cross-cutting representation change.
 
 ## V1-6 — Unicode UI, editing, clipboard, and IME
 
-**Status:** **All eight increments landed 2026-11-25**; the exit gate's native acceptance (Linux/Windows keyboard, clipboard, CJK IME) is recorded as unrun here. Each increment's record is in the Q1 plan. Q1 plan in
+**Status:** **All eight increments landed 2026-11-25.** Native Linux acceptance is **verified**: `make display-acceptance-linux` passes here. What is left is two open items this host can do (typing into the editor's fields through the XTest driver, and a foreign clipboard owner) plus three **Must do** items — a CJK IME, a real CJK face, and Windows — of which only Windows is about the machine; see `PLATFORM_VERIFICATION_PROFILES.md`. Each increment's record is in the Q1 plan. Q1 plan in
 [`V1_6_TEXT_Q1_PLAN_2026-11-25.md`](V1_6_TEXT_Q1_PLAN_2026-11-25.md). `grid_print` now writes one cell
 per grapheme cluster instead of one per byte, so multi-byte text draws as text rather than as runs of
 Latin-1 glyphs; `text_edit` provides cluster-aware boundaries, Backspace and capacity truncation, with
@@ -553,8 +553,8 @@ refuses whole rather than half-applying, and commits as one undo step. IME compo
 caret and never committed until SDL reports the commit, which replaces them atomically. Every refusal those paths produce is drawn with its reason and byte
 offset rather than only returned.
 The bidi clause was decided as a **typed refusal** for now (plan
-D-C), which is a recorded deviation from this outcome's wording, not a completed implementation. Open afterwards: the bidi subset D-C deferred, and the native
-Linux/Windows acceptance this environment cannot run.
+D-C), which is a recorded deviation from this outcome's wording, not a completed implementation. Open afterwards: the bidi subset D-C deferred (headless-testable, so it can be done here),
+and the acceptance items above — none of which, apart from Windows, is a hardware limit (see `PLATFORM_VERIFICATION_PROFILES.md`).
 
 **Purpose:** Make authored text and editor text boundaries genuinely Unicode-safe on both
 required platforms.

@@ -90,13 +90,14 @@ TextUtf8Result text_utf8_next_cluster(const char *bytes, size_t size, size_t *of
  * - CONTROL is category Cc or Cf — invisible characters with no place in a single-line label, including
  *   the bidi embeddings, overrides and isolates. ZWJ and ZWNJ are deliberately **not** controls: they are
  *   grapheme-cluster machinery and refusing them would make emoji sequences unrepresentable.
- * - RIGHT_TO_LEFT is bidi class R or AL on a *visible* character. V1-6 refuses these at ingest rather
- *   than drawing them left-to-right (D-C).
+ *
+ * There is deliberately no right-to-left class any more. V1-6 first refused RTL at ingest (D-C) because
+ * nothing could draw it; the drawing side now lays it out (`text_bidi`) and mirrors its brackets, so the
+ * refusal was lifted and this classification went back to answering only "may this character appear at all".
  */
 typedef enum {
     TEXT_UTF8_CLASS_PLAIN = 0,
-    TEXT_UTF8_CLASS_CONTROL,
-    TEXT_UTF8_CLASS_RIGHT_TO_LEFT
+    TEXT_UTF8_CLASS_CONTROL
 } TextUtf8Class;
 
 /* Stable short name for a class, for tool output and test failure messages. */
@@ -116,5 +117,40 @@ TextUtf8Class text_utf8_classify(uint32_t codepoint);
  */
 TextUtf8Result text_utf8_next_codepoint(const char *bytes, size_t size, size_t *offset,
                                         uint32_t *out_codepoint);
+
+/**
+ * The bidi class of one codepoint, folded to the six kinds a cell row can act on.
+ *
+ * This is deliberately a *subset*: embeddings, overrides and isolates are not here because authored text
+ * refuses them as format characters (`ui_text`, I3), and brackets are folded into `NEUTRAL` because the
+ * paired-bracket rule is a separate pass that this project has not needed. Everything is answered from the
+ * vendored `utf8proc` data, for D10's reason: a handwritten table is a table that drifts.
+ */
+typedef enum {
+    TEXT_UTF8_BIDI_L = 0,  /* Strong left-to-right: Latin, CJK, and most scripts */
+    TEXT_UTF8_BIDI_R,      /* Strong right-to-left: Hebrew and its relatives */
+    TEXT_UTF8_BIDI_AL,     /* Strong right-to-left, Arabic letter */
+    TEXT_UTF8_BIDI_EN,     /* European number: 0-9 and their relatives */
+    TEXT_UTF8_BIDI_AN,     /* Arabic-Indic number */
+    TEXT_UTF8_BIDI_NEUTRAL /* Whitespace, punctuation, and anything else: takes a neighbour's direction */
+} TextUtf8BidiClass;
+
+/* Stable short name for a class, for tool output and test failure messages. */
+const char *text_utf8_bidi_class_name(TextUtf8BidiClass class_);
+
+TextUtf8BidiClass text_utf8_bidi_class(uint32_t codepoint);
+
+/* True for the two strong right-to-left classes, which is the question a caller refusing RTL asks. */
+bool text_utf8_bidi_is_right_to_left(TextUtf8BidiClass class_);
+
+/**
+ * The Unicode `Bidi_Mirrored` property, from the vendored data.
+ *
+ * What this cannot answer is *which* glyph a character mirrors to: `utf8proc` carries the flag, not the
+ * mapping (that lives in Unicode's `BidiMirroring.txt`, which is not vendored). The map is therefore curated
+ * in `text_bidi`, and a test asserts every curated pair really does carry this flag — so the table cannot
+ * drift away from the data it claims to describe.
+ */
+bool text_utf8_bidi_mirrored(uint32_t codepoint);
 
 #endif /* TEXT_UTF8_H */

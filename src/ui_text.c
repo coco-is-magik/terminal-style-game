@@ -14,7 +14,6 @@ const char *ui_text_result_name(UiTextResult result) {
     case UI_TEXT_MALFORMED: return "MALFORMED";
     case UI_TEXT_CONTROL: return "CONTROL";
     case UI_TEXT_BACKSLASH: return "BACKSLASH";
-    case UI_TEXT_RIGHT_TO_LEFT: return "RIGHT_TO_LEFT";
     case UI_TEXT_CLUSTER_TOO_LONG: return "CLUSTER_TOO_LONG";
     }
     return "UNKNOWN";
@@ -56,13 +55,8 @@ UiTextResult ui_text_check(const char *bytes, size_t size, UiTextDiagnostic *out
         if (codepoint == (uint32_t)'\\') {
             return refuse(out_diagnostic, UI_TEXT_BACKSLASH, start, codepoint);
         }
-        switch (text_utf8_classify(codepoint)) {
-        case TEXT_UTF8_CLASS_CONTROL:
+        if (text_utf8_classify(codepoint) == TEXT_UTF8_CLASS_CONTROL) {
             return refuse(out_diagnostic, UI_TEXT_CONTROL, start, codepoint);
-        case TEXT_UTF8_CLASS_RIGHT_TO_LEFT:
-            return refuse(out_diagnostic, UI_TEXT_RIGHT_TO_LEFT, start, codepoint);
-        case TEXT_UTF8_CLASS_PLAIN:
-            break;
         }
     }
 

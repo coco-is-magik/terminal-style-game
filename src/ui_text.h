@@ -14,9 +14,14 @@
  *   grapheme cluster is spelled: refusing them would make emoji sequences unrepresentable.
  * - **No backslash.** The `.tui` format is line-oriented `key=value` with no escaping, so a backslash is
  *   the one character a future escape syntax would want. Refusing it keeps that door open.
- * - **No right-to-left text.** V1-6 refuses RTL at ingest with a typed result (plan D-C) rather than
- *   drawing it left-to-right, which would be a silent, invisible wrongness. This is a recorded deviation
- *   from outcome 3's wording, not a completed bidi implementation.
+ *
+ * **Right-to-left text is accepted, and this paragraph is the record of why that changed.** V1-6 first
+ * refused RTL here (plan D-C), because nothing could draw it: storing text that will be drawn backwards is a
+ * silent wrongness. The drawing side now lays it out — `text_bidi` resolves levels 0-2 and applies rule L2,
+ * and the cell writer applies L4 so a bracket inside a right-to-left run is mirrored — so the refusal was
+ * lifted rather than left to become permanent. What is still *not* implemented is the rest of UAX#9: bracket
+ * **pairing** (N0) and explicit embeddings, overrides and isolates (which this module refuses as format
+ * characters). Words, digits and mirrored punctuation lay out correctly; nesting depth is not inferred.
  *
  * Capacity is deliberately *not* checked here: how many bytes a field can hold is its owner's business
  * (256 for `UiDocument.content`), while what may be *said* is the same everywhere.
@@ -41,8 +46,6 @@ typedef enum {
     UI_TEXT_CONTROL,
     /* A backslash, which the line format cannot carry unambiguously. */
     UI_TEXT_BACKSLASH,
-    /* A right-to-left character, refused at ingest rather than mis-rendered. */
-    UI_TEXT_RIGHT_TO_LEFT,
     /* One grapheme cluster longer than a cell can hold (TEXT_UTF8_MAX_CLUSTER_BYTES). */
     UI_TEXT_CLUSTER_TOO_LONG
 } UiTextResult;

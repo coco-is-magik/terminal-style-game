@@ -128,6 +128,85 @@ static void test_null_arguments_are_refused(void **state) {
     grid_destroy(grid);
 }
 
+/* A Hebrew phrase inside a Latin row: the phrase reads right to left, everything around it does not move.
+   This is the test that says the bidi subset is wired into the writer rather than merely available. */
+static void test_hebrew_phrase_is_drawn_in_visual_order(void **state) {
+    Grid *grid = grid_create(12, 2);
+    (void)state;
+    assert_non_null(grid);
+    /* "ab " + alef bet + " c" — two Hebrew letters form one right-to-left run. */
+    assert_true(grid_print(grid, 0, 0, "ab \xD7\x90\xD7\x91 c", k_fg, k_bg));
+    assert_int_equal(cell_at(grid, 0, 0), 'a');
+    assert_int_equal(cell_at(grid, 1, 0), 'b');
+    assert_int_equal(cell_at(grid, 2, 0), ' ');
+    /* Reversed: bet then alef. */
+    assert_int_equal(cell_at(grid, 3, 0), 0x05D1U);
+    assert_int_equal(cell_at(grid, 4, 0), 0x05D0U);
+    assert_int_equal(cell_at(grid, 5, 0), ' ');
+    assert_int_equal(cell_at(grid, 6, 0), 'c');
+    grid_destroy(grid);
+}
+
+/* A right-to-left row: its Hebrew is rightmost in reading order, so in a left-to-right cell buffer the
+   Latin run comes first and the digits keep their own order. */
+static void test_right_to_left_row_keeps_latin_and_digits_readable(void **state) {
+    Grid *grid = grid_create(12, 2);
+    (void)state;
+    assert_non_null(grid);
+    /* alef bet, space, 1 2, space, "ok": the first strong character is Hebrew, so the row is RTL. */
+    assert_true(grid_print(grid, 0, 0, "\xD7\x90\xD7\x91 12 ok", k_fg, k_bg));
+    /* Visual order for an RTL base: the Latin run is leftmost and reads forwards, then the digits in their
+       own order, then the Hebrew reversed. */
+    assert_int_equal(cell_at(grid, 0, 0), 'o');
+    assert_int_equal(cell_at(grid, 1, 0), 'k');
+    assert_int_equal(cell_at(grid, 2, 0), ' ');
+    assert_int_equal(cell_at(grid, 3, 0), '1');
+    assert_int_equal(cell_at(grid, 4, 0), '2');
+    assert_int_equal(cell_at(grid, 5, 0), ' ');
+    /* The Hebrew run reversed: bet then alef. */
+    assert_int_equal(cell_at(grid, 6, 0), 0x05D1U);
+    assert_int_equal(cell_at(grid, 7, 0), 0x05D0U);
+    grid_destroy(grid);
+}
+
+/* Each row decides its own direction: a Latin row above a Hebrew row must not make the Latin row reverse. */
+static void test_each_row_decides_its_own_direction(void **state) {
+    Grid *grid = grid_create(12, 3);
+    (void)state;
+    assert_non_null(grid);
+    assert_true(grid_print(grid, 0, 0, "ok\n\xD7\x90\xD7\x91", k_fg, k_bg));
+    assert_int_equal(cell_at(grid, 0, 0), 'o');
+    assert_int_equal(cell_at(grid, 1, 0), 'k');
+    assert_int_equal(cell_at(grid, 0, 1), 0x05D1U);
+    assert_int_equal(cell_at(grid, 1, 1), 0x05D0U);
+    grid_destroy(grid);
+}
+
+/* UAX#9 L4 wants mirroring only where the level is odd, and only for characters the data marks mirrored.
+   The asymmetric case is deliberate: "(א" distinguishes a mirrored bracket from an unmirrored one, where a
+   symmetric "(א)" would look identical either way and prove nothing. */
+static void test_bracket_mirrors_only_inside_right_to_left(void **state) {
+    Grid *mirrored = grid_create(6, 2);
+    Grid *plain = grid_create(6, 2);
+    (void)state;
+    assert_non_null(mirrored);
+    assert_non_null(plain);
+
+    /* Right-to-left: the opening paren is drawn as the closing one. */
+    assert_true(grid_print(mirrored, 0, 0, "(\xD7\x90", k_fg, k_bg));
+    assert_int_equal(cell_at(mirrored, 0, 0), 0x05D0U);
+    assert_int_equal(cell_at(mirrored, 1, 0), 0x0029U);
+
+    /* Left-to-right: the very same bytes keep their own brackets. */
+    assert_true(grid_print(plain, 0, 0, "(a)", k_fg, k_bg));
+    assert_int_equal(cell_at(plain, 0, 0), 0x0028U);
+    assert_int_equal(cell_at(plain, 1, 0), 'a');
+    assert_int_equal(cell_at(plain, 2, 0), 0x0029U);
+
+    grid_destroy(mirrored);
+    grid_destroy(plain);
+}
+
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_ascii_is_unchanged),
@@ -139,6 +218,10 @@ int main(void) {
         cmocka_unit_test(test_malformed_text_stops_the_walk),
         cmocka_unit_test(test_over_long_cluster_stops_the_walk),
         cmocka_unit_test(test_null_arguments_are_refused),
+        cmocka_unit_test(test_hebrew_phrase_is_drawn_in_visual_order),
+        cmocka_unit_test(test_right_to_left_row_keeps_latin_and_digits_readable),
+        cmocka_unit_test(test_each_row_decides_its_own_direction),
+        cmocka_unit_test(test_bracket_mirrors_only_inside_right_to_left),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
 }

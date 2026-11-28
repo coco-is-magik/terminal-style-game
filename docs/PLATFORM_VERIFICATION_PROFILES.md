@@ -76,6 +76,63 @@ it is a committed v1 pointer-model outcome. Keyboard activation remains required
 throughout its implementation. Native Linux and Windows evidence is required before the
 v1 pointer boundary is called verified.
 
+## Verification rule — read before recording anything as impossible
+
+**Never write "cannot be done on this host" without running the repository's own gate and grepping the
+existing evidence first.** On 2026-11-25 this document claimed the native acceptance "needs hardware this
+environment does not have". That was false: `DISPLAY=:0` with a live X.Org server and a GPU node was present
+the whole time, and `make display-acceptance-linux` **passes** here — as it had already passed and been
+recorded in [`V1_0_REQUIREMENTS_AND_EVIDENCE_PLAN_2026-09-14.md`](V1_0_REQUIREMENTS_AND_EVIDENCE_PLAN_2026-09-14.md)
+(L1 result, 2026-09-16). A wrong "impossible" is worse than a wrong "works": the second gets caught by the
+next run, the first silently excuses the work forever. Before using the marker:
+
+1. Run the gate (`make display-acceptance-linux`, `make test`, the tool's own command) and read the result.
+2. `grep` the docs for an earlier pass — evidence ages better than assumptions.
+3. `command -v` the tool it needs, and say which one is missing.
+4. Then classify honestly: **hardware**, **software not installed**, **data file we do not have**, **work
+   nobody has written**, or **a different operating system**. Only the last two are about the machine.
+
+The mistake, its cost and the checklist are recorded in
+[`handoffs/2026-11-25-false-unrunnable-claim.md`](handoffs/2026-11-25-false-unrunnable-claim.md).
+
+## What is verified natively on this host
+
+`make display-acceptance-linux` **PASSES**: native X11 window, OpenGL renderer, EWMH fullscreen and resize,
+XTest pointer motion/press/release, a keyboard event, an application state transition, and a captured
+screenshot — 675 frames in 8.042 s, 1366x768, evidence in `build/display-acceptance/linux-x11/`
+(`application.log`, `host.log`, `presentation.png`). Native window presentation and the native input path are
+therefore **verified for Linux**, not outstanding.
+
+## Acceptance still outstanding — grouped by what actually blocks it
+
+Group A is **not** marked `Must do`: it is work this host can do today, and calling it blocked is the mistake
+this section exists to prevent. Groups B and C carry the marker.
+
+### A. Do it **here** — no new dependency, just work nobody has written
+
+| Item | What it needs |
+|---|---|
+| Typing into the editor's text fields through the real window: caret by cluster, Shift+selection, Backspace, Ctrl+V, Enter/Esc | Extend `tools/display-acceptance/x11_drive.py`. It already drives XTest through ctypes and already presses `Return`; it types into the *game*, not the editor. This is the cheapest way to convert test coverage into native evidence, and it needs nothing installed |
+| A **foreign** clipboard owner, including a non-text clipboard | The driver can own the X `CLIPBOARD` selection itself (it is already an X11 client through ctypes) and answer `SelectionRequest` for `text/plain;charset=utf-8` and an image type. `xclip`/`xsel` are not installed, but a package is not required — the driver can be the foreign owner |
+
+### B. Blocked on something installed, not on the machine
+
+| Item | What is missing |
+|---|---|
+| A representative CJK IME: composition in braces, commit replacing it, cancel discarding it, focus change leaving nothing | No input-method daemon and no engine: `ibus-daemon` and `fcitx5` are absent, and `/usr/share/ibus`, `/usr/lib/ibus`, `/usr/lib/fcitx5` and `/usr/libexec/ibus*` do not exist. Needs packages |
+| Multilingual layout tests and benchmark/stability budgets under a real CJK face | No face in a format `fontconv` reads. The only CJK faces installed are X11 **PCF/OTB bitmaps**: four typefaces (`12x13ja`, `18x18ja`, `18x18ko`, `k14`) as seven files, at 12x13, 14 and 18x18. The project's cell is 8x8 and `assets/fonts/` does not exist. Needs a font file or a PCF conversion path |
+
+### C. Needs another machine
+
+| Item | Why |
+|---|---|
+| Windows keyboard, clipboard and IME acceptance | There is no Windows host here. This is the only item that is genuinely about the hardware available |
+
+Everything the phase claims *is* covered by `make test` (**98 runners / 1105 tests, 0 failures**), the frame
+checksums, the matrix, `standards-core`, cppcheck, the containerised leak gate and the display-acceptance run
+above, and each increment's record in
+[`V1_6_TEXT_Q1_PLAN_2026-11-25.md`](V1_6_TEXT_Q1_PLAN_2026-11-25.md) says what it does and does not establish.
+
 ## Failure reporting
 
 Use the outcome taxonomy and investigation procedure in

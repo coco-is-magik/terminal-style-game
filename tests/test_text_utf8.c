@@ -265,16 +265,17 @@ static void test_classification_uses_the_vendored_data(void **state) {
     assert_int_equal(text_utf8_classify(0x200CU), TEXT_UTF8_CLASS_PLAIN); /* ZWNJ */
     assert_int_equal(text_utf8_classify(0x200DU), TEXT_UTF8_CLASS_PLAIN); /* ZWJ */
 
-    /* Visible right-to-left letters are their own class: valid text this phase refuses to draw. */
-    assert_int_equal(text_utf8_classify(0x05D0U), TEXT_UTF8_CLASS_RIGHT_TO_LEFT); /* Hebrew */
-    assert_int_equal(text_utf8_classify(0x0627U), TEXT_UTF8_CLASS_RIGHT_TO_LEFT); /* Arabic */
+    /* Visible right-to-left letters are ordinary text since the refusal was lifted; what remains special
+       about them is the bidi class, which `text_bidi` asks for. */
+    assert_int_equal(text_utf8_classify(0x05D0U), TEXT_UTF8_CLASS_PLAIN); /* Hebrew */
+    assert_int_equal(text_utf8_classify(0x0627U), TEXT_UTF8_CLASS_PLAIN); /* Arabic */
     /* Not every codepoint in a right-to-left block is directional: Arabic-Indic digits are AN, and a
        digit is a digit wherever it comes from. */
     assert_int_equal(text_utf8_classify(0x0660U), TEXT_UTF8_CLASS_PLAIN);
 
     /* Out of range is unusable, and unusable is treated as a control rather than as text. */
     assert_int_equal(text_utf8_classify(0x110000U), TEXT_UTF8_CLASS_CONTROL);
-    assert_string_equal(text_utf8_class_name(TEXT_UTF8_CLASS_RIGHT_TO_LEFT), "RIGHT_TO_LEFT");
+
 }
 
 int main(void) {

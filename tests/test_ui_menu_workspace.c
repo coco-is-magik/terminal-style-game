@@ -1276,15 +1276,15 @@ static void test_content_refuses_what_the_document_would_and_identifiers_filter(
     (void)state;
 
     text_workspace(&workspace, UI_MENU_WORKSPACE_EDIT_CONTENT, "");
-    /* A control character, an RTL letter and a backslash are all things `ui_text` refuses (I3). */
+    /* A control character and a backslash are still things `ui_text` refuses (I3). */
     assert_int_equal(ui_menu_workspace_append_text(&workspace, "a\x01"), UI_MENU_WORKSPACE_REJECTED_TEXT);
-    assert_int_equal(ui_menu_workspace_append_text(&workspace, "\xD7\x90"), UI_MENU_WORKSPACE_REJECTED_TEXT);
     assert_int_equal(ui_menu_workspace_append_text(&workspace, "a\\b"), UI_MENU_WORKSPACE_REJECTED_TEXT);
     assert_string_equal(workspace.edit_text, "");
-    /* Japanese is not refused: this is the point of the whole phase. */
-    assert_int_equal(ui_menu_workspace_append_text(&workspace, "HP\xE3\x81\x82"),
+    /* Hebrew, Arabic and Japanese are all text: that is the point of the whole phase, and right-to-left
+       stopped being an exception when the writer learned to lay it out. */
+    assert_int_equal(ui_menu_workspace_append_text(&workspace, "HP\xE3\x81\x82\xD7\x90"),
                      UI_MENU_WORKSPACE_OK);
-    assert_string_equal(workspace.edit_text, "HP\xE3\x81\x82");
+    assert_string_equal(workspace.edit_text, "HP\xE3\x81\x82\xD7\x90");
 
     /* A port name is an identifier: the usable characters survive, the rest are dropped. */
     text_workspace(&workspace, UI_MENU_WORKSPACE_EDIT_PORT, "");
@@ -1412,13 +1412,15 @@ static void test_paste_with_a_control_character_is_refused(void **state) {
     assert_int_equal(diagnostic.codepoint, 0x000AU);
     assert_field_unchanged(&workspace, &before);
 
-    /* Tab too, and the RTL letter that `ui_text` refuses for its own reason (D-C). */
+    /* Tab is still a control, and a pasted identifier is still all-or-nothing. */
     assert_int_equal(ui_menu_workspace_paste_text(&workspace, "a\tb", 3U, NULL),
                      UI_MENU_WORKSPACE_REJECTED_TEXT);
-    assert_int_equal(ui_menu_workspace_paste_text(&workspace, "\xD7\x90", 2U, &diagnostic),
-                     UI_MENU_WORKSPACE_REJECTED_TEXT);
-    assert_int_equal(diagnostic.result, UI_TEXT_RIGHT_TO_LEFT);
     assert_field_unchanged(&workspace, &before);
+
+    /* A right-to-left paste is text now, not a refusal: the writer lays it out (D-C lifted). */
+    assert_int_equal(ui_menu_workspace_paste_text(&workspace, "\xD7\x90", 2U, &diagnostic),
+                     UI_MENU_WORKSPACE_OK);
+    assert_string_equal(workspace.edit_text, "abc\xD7\x90");
 }
 
 /* A pasted identifier is refused as a whole rather than filtered: dropping half of what someone pasted is

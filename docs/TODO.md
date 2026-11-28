@@ -58,34 +58,32 @@ future roadmap phases after discussion:
 
 Keep these pillars in `TODO.md` until each has enough decisions to promote into
 `docs/FEATURE_ROADMAP.md` or a focused planning document.
+## Native acceptance — what is left, and why
 
-## Current constraints affecting future work
+`make display-acceptance-linux` **passes on this host** (X11 window, OpenGL, XTest input, screenshot), so
+native Linux presentation and input are done. What is left is not a hardware limit except Windows. Rule and
+checklist: [`PLATFORM_VERIFICATION_PROFILES.md`](PLATFORM_VERIFICATION_PROFILES.md#verification-rule--read-before-recording-anything-as-impossible).
+The mistake this replaces: [`handoffs/2026-11-25-false-unrunnable-claim.md`](handoffs/2026-11-25-false-unrunnable-claim.md).
 
-1. The world is a fixed-size 2D grid (`SCENE_MAX_WIDTH`/`SCENE_MAX_HEIGHT`),
-   but cells are no longer full-height walls: authored cells carry occupancy,
-   wall/floor/ceiling materials, floor/ceiling presence and height steps, and
-   gravity data (R4/R8). Material `0` is empty/passable.
-2. Legacy digit-grid maps save one decimal digit per cell, so only material IDs
-   `0..9` persist through the legacy writer. Native `.tscene` scenes persist
-   three-digit material IDs `001..255` (README documents the split).
-3. Floors and ceilings are authored per-cell surfaces with presence and height
-   steps; they are not global fixed planes (R4/R8).
-4. Camera pitch remains a horizon offset; it is not a true 3D pitch angle and
-   true angular pitch is deferred (R8). The camera and collision model now have
-   a Z component through vertical physics (eye height, floor/ceiling heights).
-5. `SceneDocument` owns and saves the map, authored cells, spawn, movement
-   parameters, lights, decals, optical overrides, and (scene v8) sprite
-   instances. `WorldState` is a derived runtime rebuild, not a second authored
-   source of truth.
-6. A material references a shared palette and four distance-band glyphs.
-7. Decal authoring is integrated into the unified editor (surface-inspector
-   Decals submenu, undo/redo, native persistence). `decal_io` and
-   `decal_painter` remain available as tested headless primitives.
-8. The window resizes by scaling a fixed logical grid. UI assets mostly use
-   absolute grid coordinates and do not responsively reflow.
-9. Rendering supports layered optical composition (R9): translucent layers,
-   bounded one-bounce mirrors, per-column depth frontiers, and sprite/decal
-   overlay depth ordering. Nearest-opaque-column is no longer the only path.
+**Open work this host can do — do not call these impossible:**
+
+- Extend `tools/display-acceptance/x11_drive.py` to type into the editor's fields (cluster caret, Shift
+  selection, Backspace, Ctrl+V, Enter/Esc). It already drives XTest and presses `Return`; it just does not
+  type into the editor.
+- Give the same driver ownership of the X `CLIPBOARD` selection so a *foreign* clipboard, including a
+  non-text one, can be pasted into. `xclip`/`xsel` are absent, but a package is not required.
+
+**Must do — blocked on an install, not on the machine:**
+
+- A representative CJK IME (composition shown, commit replacing it, cancel discarding it, focus change
+  leaving nothing). No input-method daemon or Japanese engine is installed.
+- Multilingual layout tests and benchmark/stability budgets under a real CJK face. The only CJK faces
+  installed are four X11 PCF/OTB bitmap typefaces at 12x13, 14 and 18x18; the cell is 8x8 and
+  `assets/fonts/` does not exist.
+
+**Must do — needs another machine:**
+
+- Windows keyboard, clipboard and IME acceptance.
 
 ## Build and performance maintenance
 
