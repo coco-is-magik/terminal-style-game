@@ -187,7 +187,7 @@ static void test_rejects_missing_unknown_and_invalid(void **state) {
 }
 
 static void test_rejects_conflicts_transactionally(void **state) {
-    AppOptions options = {RUN_MODE_STABILITY, VISUAL_STRESS, 9.0, "old", 9};
+    AppOptions options = {RUN_MODE_STABILITY, VISUAL_STRESS, 9.0, "old", 9, false};
     char *frames_only[] = {"app", "--frames", "2"};
     char *two_modes[] = {"app", "--benchmark-raycast", "1", "--stability-test", "1"};
     (void)state;
@@ -196,6 +196,26 @@ static void test_rejects_conflicts_transactionally(void **state) {
     assert_int_equal(options.mode, RUN_MODE_STABILITY);
     assert_int_equal(app_options_parse(5, two_modes, &options), APP_OPTIONS_CONFLICT);
     assert_int_equal(options.mode, RUN_MODE_STABILITY);
+}
+
+/* `--text-field` is a modifier on the display-acceptance run, and refusing it anywhere else is the point: a
+   silently ignored flag is a run that proves nothing while looking like it did. */
+static void test_text_field_requires_display_acceptance(void **state) {
+    AppOptions options;
+    char *valid[] = {"app", "--display-acceptance", "10", "--text-field"};
+    char *alone[] = {"app", "--text-field"};
+    char *with_smoke[] = {"app", "--smoke-test", "--text-field"};
+    (void)state;
+
+    assert_int_equal(app_options_parse(4, valid, &options), APP_OPTIONS_OK);
+    assert_int_equal(options.mode, RUN_MODE_DISPLAY_ACCEPTANCE);
+    assert_true(options.text_field_acceptance);
+    assert_int_equal(app_options_parse(2, alone, &options), APP_OPTIONS_CONFLICT);
+    assert_int_equal(app_options_parse(3, with_smoke, &options), APP_OPTIONS_CONFLICT);
+    /* And the default is off, so every other mode is unaffected. */
+    assert_int_equal(app_options_parse(2, (char *[]){"app", "--smoke-test"}, &options),
+                     APP_OPTIONS_OK);
+    assert_false(options.text_field_acceptance);
 }
 
 int main(void) {
@@ -212,6 +232,7 @@ int main(void) {
         cmocka_unit_test(test_display_acceptance_json_text_is_bounded),
         cmocka_unit_test(test_rejects_missing_unknown_and_invalid),
         cmocka_unit_test(test_rejects_conflicts_transactionally),
+        cmocka_unit_test(test_text_field_requires_display_acceptance),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
 }

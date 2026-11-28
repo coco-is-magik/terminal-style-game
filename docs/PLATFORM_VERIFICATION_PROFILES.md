@@ -103,6 +103,18 @@ screenshot — 675 frames in 8.042 s, 1366x768, evidence in `build/display-accep
 (`application.log`, `host.log`, `presentation.png`). Native window presentation and the native input path are
 therefore **verified for Linux**, not outstanding.
 
+`make text-acceptance-linux` exercises the same thing with a text field: a real X11 window holding a real text
+field, typed into with real X key events through `input_process` → the editor host → the workspace field. It types
+`abc`, moves the caret with Left, selects with Shift+Left, presses Ctrl+V (the system reader answers **EMPTY**, so
+D-E rule 1 stays silent), and deletes the selection with Backspace; the application reports
+`{"text":"ac","cursor":1,"clipboard":1,"text_events":3,"handled":7}` and the runner asserts it. That is the text
+path proven **at** the event, which no headless test could do.
+
+It has passed four times in a row on an idle machine and failed once in a batch of three while `cppcheck` saturated
+the CPU. The run now reports `text_events` (frames carrying committed text), so a failure tells you which thing
+broke: the runner exits `FAIL-TOOL` when no text events arrived at all, and only blames the product when they did
+arrive and the field is still wrong.
+
 ## Acceptance still outstanding — grouped by what actually blocks it
 
 Group A is **not** marked `Must do`: it is work this host can do today, and calling it blocked is the mistake
@@ -112,8 +124,8 @@ this section exists to prevent. Groups B and C carry the marker.
 
 | Item | What it needs |
 |---|---|
-| Typing into the editor's text fields through the real window: caret by cluster, Shift+selection, Backspace, Ctrl+V, Enter/Esc | Extend `tools/display-acceptance/x11_drive.py`. It already drives XTest through ctypes and already presses `Return`; it types into the *game*, not the editor. This is the cheapest way to convert test coverage into native evidence, and it needs nothing installed |
-| A **foreign** clipboard owner, including a non-text clipboard | The driver can own the X `CLIPBOARD` selection itself (it is already an X11 client through ctypes) and answer `SelectionRequest` for `text/plain;charset=utf-8` and an image type. `xclip`/`xsel` are not installed, but a package is not required — the driver can be the foreign owner |
+| A **foreign** clipboard owner, including a non-text clipboard | The driver can own the X `CLIPBOARD` selection itself (it is already an X11 client through ctypes) and answer `SelectionRequest` for `text/plain;charset=utf-8` and an image type. `xclip`/`xsel` are not installed, but a package is not required — the driver can be the foreign owner. **Still open:** the run above proves the *reader* is called natively (it answers EMPTY), not that a foreign owner's text arrives |
+| Make `text-acceptance-linux` reliable under load | It passed four times running on an idle machine and failed once in a batch of three while `cppcheck` saturated the CPU. The run now reports `text_events`, and the runner separates `FAIL-TOOL` (no keys arrived) from a product failure — but *why* heavy load loses keystrokes is still unexplained, and the gate should not be trusted on a busy machine until it is |
 
 ### B. Blocked on something installed, not on the machine
 
@@ -128,7 +140,7 @@ this section exists to prevent. Groups B and C carry the marker.
 |---|---|
 | Windows keyboard, clipboard and IME acceptance | There is no Windows host here. This is the only item that is genuinely about the hardware available |
 
-Everything the phase claims *is* covered by `make test` (**98 runners / 1105 tests, 0 failures**), the frame
+Everything the phase claims *is* covered by `make test` (**98 runners / 1106 tests, 0 failures**), the frame
 checksums, the matrix, `standards-core`, cppcheck, the containerised leak gate and the display-acceptance run
 above, and each increment's record in
 [`V1_6_TEXT_Q1_PLAN_2026-11-25.md`](V1_6_TEXT_Q1_PLAN_2026-11-25.md) says what it does and does not establish.

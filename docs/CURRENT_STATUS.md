@@ -39,20 +39,27 @@ produce is drawn in the editor with its reason and byte offset, so a refused key
 like nothing happening.
 `TSG-ASSET-ENV-0001` now names the surface (`world`/`ui`) and keeps a separate report
 state per face, because one state serving both would re-report the same gaps forever. On the migrated
-host: `make all`, `make test` (**98 runners / 1105 tests, 0 failures**), `make matrix` (7/7),
+host: `make all`, `make test` (**98 runners / 1106 tests, 0 failures**), `make matrix` (7/7),
 `standards-core` 6/6, `make style`, `make check-ui-workbench-frame` (checksums match) and the
-containerised leak gate (`memcheck-clean`) all pass. V1-6's eight increments have all landed. Native Linux acceptance is **verified**:
-`make display-acceptance-linux` passes here (X11 window, OpenGL, XTest input, screenshot, 675 frames).
-Two items are open work this host can do — typing into the editor's fields through that driver, and a
-foreign clipboard owner the driver can provide. Three are marked **Must do**: a CJK IME, a real CJK face
-for the budgets, and Windows — and only the last is a hardware limit. The grouping, with the checklist
+containerised leak gate (`memcheck-clean`) all pass. V1-6's eight increments have all landed. Native Linux acceptance is **verified** for the window and input path:
+`make display-acceptance-linux` passes. A second harness, `make text-acceptance-linux`, types into a real text
+field with real X keys and asserts the result — four consecutive passes on an idle machine, one failure in a batch
+of three while `cppcheck` saturated the CPU, and the run now reports `text_events` so a failure says whether the
+keys arrived at all. One clipboard item is still open — a *foreign* owner for the X selection, which the driver can provide.
+Three are marked **Must do**: a CJK IME, a real CJK face for the budgets, and Windows — and only the last is a
+hardware limit. The grouping, with the checklist
 that must precede the marker, is in
 [`PLATFORM_VERIFICATION_PROFILES.md`](PLATFORM_VERIFICATION_PROFILES.md#what-is-verified-natively-on-this-host),
 and the mistake that made it necessary is in
 [`handoffs/2026-11-25-false-unrunnable-claim.md`](handoffs/2026-11-25-false-unrunnable-claim.md).
-The bidi subset D-C deferred has been started and needs no native acceptance: `src/text_bidi.*` resolves
-paragraph direction and levels 0-2 and applies rule L2, with the subset's limits stated in its header;
-wiring it into the cell writer and then lifting the ingest refusal are the two steps that remain.
+The bidi subset D-C deferred is **delivered**: `src/text_bidi.*` resolves paragraph direction and levels 0-2,
+applies rule L2, and reorders each row for the cell writer (`grid_print` buffers a row of clusters and writes
+visual order, with ASCII frames still byte-identical); mirroring follows UAX#9 **L4** from a curated table that a
+test checks against the vendored `Bidi_Mirrored` flag, and the ingest refusal was lifted accordingly. The
+documented gap is bracket *pairing* (N0), which no current content needs. The evaluation that closed this phase —
+gate results as measured, what the leak gate does not cover, and the standards findings that were recorded rather
+than fixed — is in
+[`handoffs/2026-11-28-gates-leaks-and-standards-evaluation.md`](handoffs/2026-11-28-gates-leaks-and-standards-evaluation.md).
 Records, decisions and deviations are in
 [`V1_6_TEXT_Q1_PLAN_2026-11-25.md`](V1_6_TEXT_Q1_PLAN_2026-11-25.md).
 

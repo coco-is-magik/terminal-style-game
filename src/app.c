@@ -6,6 +6,7 @@
 #include "app_resources.h"
 #include "benchmark_session.h"
 #include "display_acceptance.h"
+#include "text_acceptance.h"
 #include "frame_dispatch.h"
 #include "menu_controller.h"
 #include "config.h"
@@ -818,6 +819,15 @@ int app_main(int argc, char* argv[]) {
     UnifiedEditorState ued = {0};
     DisplayAcceptance display_acceptance;
     display_acceptance_init(&display_acceptance, ren);
+
+    /* `--display-acceptance … --text-field`: the same window and driver, but the thing under the keyboard is
+       a real text field rather than the game. It owns its loop the way the UI demos do, so this is the whole
+       of the branch. */
+    if (options.text_field_acceptance) {
+        int status = text_acceptance_run(ren, grid, options.run_duration_seconds);
+        app_resources_cleanup(&resources);
+        return status;
+    }
 
     UiCache menu_cache;
     UiLayout *menu_layouts[MENU_ID_COUNT];

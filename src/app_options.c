@@ -15,6 +15,7 @@ void app_options_init(AppOptions *options) {
     options->run_duration_seconds = 0.0;
     options->benchmark_scenario = NULL;
     options->benchmark_frames = 600;
+    options->text_field_acceptance = false;
 }
 
 static bool parse_positive_double(const char *text, double *out) {
@@ -82,7 +83,6 @@ AppOptionsResult app_options_parse(int argc, char *const argv[], AppOptions *out
     AppOptions candidate;
     bool frames_seen = false;
     bool visual_mode_seen = false;
-
     if (!out || argc < 0 || (argc > 0 && !argv)) {
         return APP_OPTIONS_INVALID_ARGUMENTS;
     }
@@ -111,6 +111,9 @@ AppOptionsResult app_options_parse(int argc, char *const argv[], AppOptions *out
             }
             result = select_run_mode(&candidate, RUN_MODE_DISPLAY_ACCEPTANCE, VISUAL_RAYCAST);
             if (result != APP_OPTIONS_OK) return result;
+        } else if (strcmp(option, "--text-field") == 0) {
+            /* A modifier, not a mode: it changes what the display-acceptance run exercises. */
+            candidate.text_field_acceptance = true;
         } else if (strcmp(option, "--ui-theme-demo") == 0) {
             result = select_run_mode(&candidate, RUN_MODE_UI_THEME_DEMO, VISUAL_RAYCAST);
             if (result != APP_OPTIONS_OK) return result;
@@ -165,6 +168,11 @@ AppOptionsResult app_options_parse(int argc, char *const argv[], AppOptions *out
     }
 
     if (frames_seen && candidate.mode != RUN_MODE_BENCHMARK_SCENARIO) {
+        return APP_OPTIONS_CONFLICT;
+    }
+    /* `--text-field` only means something to a display-acceptance run; anywhere else it is a mistake worth
+       refusing rather than ignoring. */
+    if (candidate.text_field_acceptance && candidate.mode != RUN_MODE_DISPLAY_ACCEPTANCE) {
         return APP_OPTIONS_CONFLICT;
     }
     if (visual_mode_seen && (candidate.mode == RUN_MODE_UI_THEME_DEMO ||

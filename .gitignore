@@ -9,3 +9,5 @@ docs/smc_benchmark_logs/
 !.gitignore
 assets/fonts/
 assets/fonts.tsgfont
+__pycache__/
+*.pyc

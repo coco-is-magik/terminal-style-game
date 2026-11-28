@@ -67,11 +67,14 @@ The mistake this replaces: [`handoffs/2026-11-25-false-unrunnable-claim.md`](han
 
 **Open work this host can do — do not call these impossible:**
 
-- Extend `tools/display-acceptance/x11_drive.py` to type into the editor's fields (cluster caret, Shift
-  selection, Backspace, Ctrl+V, Enter/Esc). It already drives XTest and presses `Return`; it just does not
-  type into the editor.
-- Give the same driver ownership of the X `CLIPBOARD` selection so a *foreign* clipboard, including a
-  non-text one, can be pasted into. `xclip`/`xsel` are absent, but a package is not required.
+- Give the acceptance driver ownership of the X `CLIPBOARD` selection so a *foreign* clipboard, including a
+  non-text one, can be pasted into. `xclip`/`xsel` are absent, but a package is not required: the driver is
+  already an X11 client.
+- Make `make text-acceptance-linux` reliable on a loaded machine. It has passed four times running when idle
+  (typing, caret, Shift+selection, Ctrl+V reading EMPTY, Backspace deleting the selection) and failed once in a
+  batch of three while `cppcheck` saturated the CPU. The run now reports `text_events`, so the runner can say
+  `FAIL-TOOL` (no keys arrived) rather than blame the product — but *why* load loses keystrokes is still
+  unexplained.
 
 **Must do — blocked on an install, not on the machine:**
 

@@ -239,6 +239,9 @@ the editor or game-making experience is feature-complete.
 - [`handoffs/2026-11-25-false-unrunnable-claim.md`](handoffs/2026-11-25-false-unrunnable-claim.md)
   — **read this before calling any gate un-runnable.** A whole phase recorded native acceptance as
   impossible on a host that passes it; the write-up has the checklist that prevents the repeat.
+- [`handoffs/2026-11-28-gates-leaks-and-standards-evaluation.md`](handoffs/2026-11-28-gates-leaks-and-standards-evaluation.md)
+  — the V1-6 gate results as actually measured, what the leak gate does and does not cover, and four standards
+  findings plus one requirement gap (`text_utf8_normalize_nfc` has no production caller) recorded rather than fixed.
 - Top-level `docs/` is reserved for current authority, stable standards, active
   inventories, and small compatibility pointers.
 
