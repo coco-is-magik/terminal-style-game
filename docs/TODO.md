@@ -331,6 +331,18 @@ there: face identity is a **surface** property, not a per-cell slot (a 4-bit fac
 bits), and layers — each already owning its own `UiCanvas` and rasterising to pixels — are the
 extension point if more than one face is ever needed at once.
 
+**Post-pull position (2026-11-28).** After fast-forwarding to `ed6388c`, this machine re-ran the whole
+gate from a cold tree: `make standards` 10/10, `make` clean under `-Werror`, `make test` **98 runners /
+98 suites / 0 failures**, `make matrix` **7/7**, and the real Misaki archive still converts to 7,171
+glyphs with digest `5e85b3e4…` — byte-identical to the pre-pull figure, so the converter and the set
+format survived the five commits intact. Two measurements amend the record above rather than the code:
+the published `unscii-8.hex` **cannot be converted as shipped** (one 8×16 line for U+0000, and 351 glyphs
+above U+FFFF), so its reachable maximum is **2,840 glyphs / 45,488 bytes**, not the 3,191 / 51,104 the
+I5 arithmetic assumed; and `make text-acceptance-linux` is **not hermetic** — on a live desktop it pastes
+the host clipboard and reports `FAIL-PRODUCT`, under a bare `Xvfb` the driver never finds the window and
+reports `FAIL-TOOL`. Both are in
+[`reviews/2026-11-28-post-pull-verification-and-hex-gap.md`](reviews/2026-11-28-post-pull-verification-and-hex-gap.md).
+
 An earlier note here said "124 call sites across 20 files"; that was a search result, not a
 measurement — it counted decal `glyph_step` and UI `glyph_set` strings. Corrected with the
 per-quantity table in the handoff.
