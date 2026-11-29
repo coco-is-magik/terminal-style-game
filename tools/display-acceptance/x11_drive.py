@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import os
 import subprocess
 import sys
 import time
@@ -115,8 +116,7 @@ class X11Driver:
         name = ctypes.c_char_p()
         if self.x11.XFetchName(self.display, window, ctypes.byref(name)) and name.value:
             try:
-                if (name.value.decode("utf-8", "replace") == title and
-                        self._is_managed_client(window)):
+                if name.value.decode("utf-8", "replace") == title and self._window_counts(window):
                     return window
             finally:
                 self.x11.XFree(name)
@@ -143,6 +143,20 @@ class X11Driver:
                 self.x11.XFree(children)
         return 0
 
+    def _window_counts(self, window: int) -> bool:
+        """Whether `window` is the one to drive.
+
+        On a **shared** display the answer must require `WM_STATE`, because any client can create a
+        window with the application's title and the driver would then type into it. On a **private**
+        display (`TSG_PRIVATE_DISPLAY=1`) there is exactly one client — ours — so management is
+        irrelevant, and requiring it would tie the suite to whichever window manager happens to be
+        installed. That dependency was the reason a run on a bare Xvfb reported "window not found"
+        while the application was running and drawing perfectly well.
+        """
+        if os.environ.get("TSG_PRIVATE_DISPLAY"):
+            return True
+        return self._is_managed_client(window)
+
     def _is_managed_client(self, window: int) -> bool:
         actual_type = ctypes.c_ulong()
         actual_format = ctypes.c_int()
@@ -160,6 +174,17 @@ class X11Driver:
 
     def resize_focus_and_input(self, window: int, screenshot: Path) -> None:
         self.request_fullscreen(window)
+        if os.environ.get("TSG_PRIVATE_DISPLAY"):
+            # No window manager exists on a private display, so nobody will act on the EWMH request above.
+            # Resize the window directly instead: the application's own resize path is what the acceptance
+            # criterion is about (`resized` means "the window's size changed"), and a client resize is a
+            # real resize. Asking a WM and treating its silence as a product failure is what tied this
+            # gate to which WM a machine happens to run.
+            self.x11.XResizeWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_uint,
+                                              ctypes.c_uint]
+            self.x11.XResizeWindow(self.display, window, 1280, 720)
+            self.x11.XFlush(self.display)
+            time.sleep(0.5)
         self.x11.XSetInputFocus(self.display, window, 1, 0)
         self.x11.XRaiseWindow(self.display, window)
         self.x11.XFlush(self.display)

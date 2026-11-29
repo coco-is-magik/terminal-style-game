@@ -130,8 +130,8 @@ static void test_material_save_refresh_resolves_without_scene_history_change(
     DocumentStateId current;
     DocumentStateId saved;
     uint32_t generation;
-    const char glyphs[4] = {'A', 'B', 'C', 'D'};
-    const char changed[4] = {'W', 'X', 'Y', 'Z'};
+    const uint16_t glyphs[4] = {'A', 'B', 'C', 'D'};
+    const uint16_t changed[4] = {'W', 'X', 'Y', 'Z'};
     (void)state;
     load_initial_registry(&registry);
     scene_document_init(&scene);
@@ -163,7 +163,7 @@ static void test_material_save_refresh_resolves_without_scene_history_change(
                          &material, &registry, &scene, root, &diagnostic),
                      ASSET_REFRESH_OK);
     assert_false(material_document_is_dirty(&material));
-    assert_memory_equal(registry.materials[2].glyphs, changed, 4U);
+    assert_memory_equal(registry.materials[2].glyphs, changed, sizeof(registry.materials[2].glyphs));
     material_document_destroy(&material);
     scene_document_destroy(&scene);
     asset_registry_clear(&registry);
@@ -268,7 +268,7 @@ static void test_refresh_rollback_and_scene_save_asset_history_boundary(void **s
     Palette *palettes_before;
     uint32_t generation;
     char scene_path[1024];
-    const char glyphs[4] = {'#', '#', '#', '#'};
+    const uint16_t glyphs[4] = {'#', '#', '#', '#'};
     (void)state;
     load_initial_registry(&registry);
     scene_document_init(&scene);

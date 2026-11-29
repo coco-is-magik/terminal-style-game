@@ -503,7 +503,7 @@ static void mark_material_loaded(AssetRegistry *assets, int id) {
     char name[16];
     assert_non_null(assets);
     assert_true(id >= 1 && id <= 255);
-    asset_registry_set_material(assets, id, 1, "#");
+    asset_registry_set_material_ascii(assets, id, 1, "#");
     assert_true(snprintf(name, sizeof(name), "%d", id) > 0);
     memcpy(assets->material_names[id], name, strlen(name) + 1U);
     assets->material_count++;
@@ -554,7 +554,7 @@ static void test_material_identity_allocation_and_reference_policy(void **state)
     memcpy(assets.material_names[2], "two", sizeof("two"));
     assets.material_names[1][0] = '\0';
     assert_int_equal(asset_registry_allocate_material_id(&assets), 1U);
-    asset_registry_set_material(&assets, 60000, 65535, "#");
+    asset_registry_set_material_ascii(&assets, 60000, 65535, "#");
     memcpy(assets.material_names[60000], "high", sizeof("high"));
     assert_true(material_id_is_loaded(&assets, 60000));
 

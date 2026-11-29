@@ -14,6 +14,18 @@ recorded as open reconciliations in that document and in [`TODO.md`](TODO.md).
 
 ## Current verified foundation
 
+**2026-11-28 — V1-6's increments are done and the display tests no longer touch the desktop.** All eight
+V1-6 increments plus the bidi subset are in, and 1,116 headless cases pass. Every check that needs a
+window, synthetic input or the clipboard now runs on a private X server it creates and destroys
+(`docs/DISPLAY_TEST_ISOLATION.md`): the session's clipboard digest and window count are unchanged across a
+run, and the suite compares servers, sockets, locks, temp directories and stray processes before and after.
+The clipboard path is exercised with text from another process, a picture, a sound, and text that looks
+like commands (which lands verbatim and does not execute). **V1-6's exit gate is now open only on the CJK
+IME** — the native keyboard, clipboard (including a foreign owner) and Linux acceptance all pass — with
+Windows parked by the owner and "a real CJK face for the budgets" satisfied by the converted Misaki set.
+One product tension is recorded and deferred: Ctrl+Z does nothing inside an open field (see
+[`TODO.md`](TODO.md), *Field-local undo*), because the field edit is not a document change by design.
+
 **2026-11-25 — V1-6 has begun: Unicode text reaches the screen.** V1-5 closed all six of its outcomes
 (the face is a property of the surface, the missing glyph is loud by property, residency replaced the
 cache at 26.8% of the 1 MiB cap, and `utf8proc` v2.12.0 is vendored). V1-6's Q1 plan is approved and its

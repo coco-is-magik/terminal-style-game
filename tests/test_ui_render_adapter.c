@@ -94,7 +94,7 @@ static void test_sprite_scaling_color_clipping_and_markers(void **state) {
     (void)state;
     assert_true(asset_registry_init(&assets));
     asset_registry_set_palette(&assets, 1, red, red, red);
-    asset_registry_set_material(&assets, 1, 1, "#");
+    asset_registry_set_material_ascii(&assets, 1, 1, "#");
     memcpy(assets.material_names[1], "ui", sizeof("ui"));
     assert_true(asset_registry_set_sprite(&assets, 1U, 2, 1, cells));
     visual.mode = UI_DOCUMENT_VISUAL_SPRITE;

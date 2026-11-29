@@ -42,7 +42,7 @@ static size_t index_at(int x, int y) {
 
 static void loaded(AssetRegistry *assets, int id, SDL_Color color, const char *glyphs) {
     asset_registry_set_palette(assets, id, color, color, color);
-    asset_registry_set_material(assets, id, id, glyphs);
+    asset_registry_set_material_ascii(assets, id, id, glyphs);
     (void)snprintf(assets->material_names[id], MATERIAL_NAME_CAPACITY, "%d", id);
 }
 

@@ -21,7 +21,9 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.util
+import struct
 import threading
+import zlib
 
 # Event codes from X11/X.h. Named here because ctypes has no header to read them from.
 SELECTION_CLEAR = 29
@@ -30,6 +32,30 @@ SELECTION_NOTIFY = 31
 
 PROP_MODE_REPLACE = 0
 CURRENT_TIME = 0
+
+
+def _png_bytes() -> bytes:
+    """A real 1x1 PNG, built here rather than pasted from a tool's output.
+
+    It only has to be a genuine image the way a desktop would serve one: the application must not paste
+    it as text, and nothing in the test decodes it.
+    """
+
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return (struct.pack(">I", len(data)) + tag + data +
+                struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF))
+
+    header = struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0)  # 1x1, 8-bit RGB
+    pixels = b"\x00" + b"\xff\x00\x00"                      # filter byte + one red pixel
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", header) +
+            chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+
+
+def _wav_bytes() -> bytes:
+    """A canonical 44-byte WAV header with no samples: an audio type, empty."""
+    return (b"RIFF" + struct.pack("<I", 36) + b"WAVE" + b"fmt " +
+            struct.pack("<IHHIIHH", 16, 1, 1, 8000, 8000, 1, 8) +
+            b"data" + struct.pack("<I", 0))
 
 
 class _SelectionRequest(ctypes.Structure):
@@ -70,9 +96,16 @@ class _Event(ctypes.Union):
 
 
 class ClipboardOwner:
-    """Take CLIPBOARD and answer requests for `text` until stopped or displaced."""
+    """Take CLIPBOARD and answer requests for one payload until stopped or displaced.
 
-    def __init__(self, text: str) -> None:
+    `kind` decides what the selection *offers*, which is the point of the multimodal cases: a desktop can
+    hold a picture, a sound, or text that happens to look like commands, and the application has to behave
+    sensibly for each. Only the offered targets are answered; anything else is refused with
+    `property = None` so the requestor falls back rather than hangs.
+    """
+
+    def __init__(self, text: str = "", kind: str = "text") -> None:
+        self.kind = kind
         name = ctypes.util.find_library("X11")
         if not name:
             raise RuntimeError("X11 runtime library is unavailable")
@@ -113,7 +146,19 @@ class ClipboardOwner:
         self.utf8_string = self.x11.XInternAtom(self.display, b"UTF8_STRING", 0)
         self.text_atom = self.x11.XInternAtom(self.display, b"TEXT", 0)
         self.plain = self.x11.XInternAtom(self.display, b"STRING", 0)
-        self.payload = text.encode("utf-8")
+        self.image_png = self.x11.XInternAtom(self.display, b"image/png", 0)
+        self.audio_wav = self.x11.XInternAtom(self.display, b"audio/x-wav", 0)
+        if kind == "text":
+            self.payload = text.encode("utf-8")
+            self.offered = [self.utf8_string, self.text_atom, self.plain]
+        elif kind == "image":
+            self.payload = _png_bytes()
+            self.offered = [self.image_png]
+        elif kind == "audio":
+            self.payload = _wav_bytes()
+            self.offered = [self.audio_wav]
+        else:
+            raise RuntimeError(f"unknown clipboard kind: {kind!r}")
 
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._serve, name="clipboard-owner", daemon=True)
@@ -138,11 +183,11 @@ class ClipboardOwner:
     def _reply(self, request: _SelectionRequest) -> None:
         property_atom = request.property if request.property else request.target
         if request.target == self.targets:
-            offered = (ctypes.c_ulong * 4)(self.targets, self.utf8_string, self.text_atom, self.plain)
+            offered = (ctypes.c_ulong * (1 + len(self.offered)))(self.targets, *self.offered)
             self.x11.XChangeProperty(self.display, request.requestor, property_atom,
                                      ctypes.c_ulong(4), 32, PROP_MODE_REPLACE,
-                                     ctypes.cast(offered, ctypes.c_char_p), 4)
-        elif request.target in (self.utf8_string, self.text_atom, self.plain):
+                                     ctypes.cast(offered, ctypes.c_char_p), 1 + len(self.offered))
+        elif request.target in self.offered:
             self.x11.XChangeProperty(self.display, request.requestor, property_atom, request.target,
                                      8, PROP_MODE_REPLACE, self.payload, len(self.payload))
         else:

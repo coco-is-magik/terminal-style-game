@@ -47,7 +47,7 @@ static uint64_t grid_checksum(const Grid *grid) {
 
 static void mark_material_loaded(AssetRegistry *assets, int id, int palette_id,
                                  const char *glyphs) {
-    asset_registry_set_material(assets, id, palette_id, glyphs);
+    asset_registry_set_material_ascii(assets, id, palette_id, glyphs);
     (void)snprintf(assets->material_names[id],
                    sizeof(assets->material_names[id]), "%d", id);
 }

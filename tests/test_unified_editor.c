@@ -4025,7 +4025,7 @@ static void test_material_collision_overwrite_requires_confirmation(void **state
     assert_int_equal(wall_mat(&ed), 2U);
     assert_int_equal(read_text_file(path, content, sizeof(content)), 0);
     assert_non_null(strstr(content, "id=2"));
-    assert_non_null(strstr(content, "glyphs=####"));
+    assert_non_null(strstr(content, "glyphs=U+0023,U+0023,U+0023,U+0023"));
     cleanup_material_collision_editor(
         &ed, palette_dir, material_dir, decal_dir, NULL);
 }

@@ -3866,7 +3866,7 @@ static void editor_backspace_material_search(UnifiedEditorState *editor) {
 static bool editor_create_searched_material(UnifiedEditorState *editor) {
     MaterialDocument document;
     MaterialDocumentResult result;
-    const char glyphs[4] = {'#', '#', '#', '#'};
+    const uint16_t glyphs[4] = {'#', '#', '#', '#'};
     MaterialId id;
     if (!editor || !editor->material_root || !editor->asset_root ||
         editor->material_search_text_length == 0U) {
@@ -3943,7 +3943,7 @@ static bool editor_overwrite_colliding_material(UnifiedEditorState *editor) {
     MaterialDocument document;
     MaterialDocumentResult result;
     AssetRefreshResult refresh_result = ASSET_REFRESH_INVALID_ARGUMENT;
-    const char glyphs[4] = {'#', '#', '#', '#'};
+    const uint16_t glyphs[4] = {'#', '#', '#', '#'};
     MaterialId id;
     if (!editor || !editor->material_root || !editor->asset_root ||
         editor->material_collision_id == 0U) return false;

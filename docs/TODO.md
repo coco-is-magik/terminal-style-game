@@ -688,6 +688,36 @@ the migration cannot remove, bypass, demote, or materially erase its accepted pe
 gains. Dependency selection, fallback fonts, raster dimensions, explicit cell syntax,
 cache budgets, and parity details remain V1-4 Q1 research rather than unresolved scope.
 
+## Field-local undo (Ctrl+Z inside an open field) — **Needs product decision; deferred 2026-11-28**
+
+**Wanted:** while a text field is open, Ctrl+Z should undo the last edit in that field — including a paste —
+the way every mainstream editor behaves. Today it does nothing: a field is a buffer, and only a *committed*
+field edit enters the document's undo history.
+
+**The tension, recorded because it will come up again.** The current model is coherent and tested: a paste is
+one `text_edit_replace_range`, the field edit is deliberately *not* a document change, and committing records
+one change, so one undo after commit restores the previous value (`test_a_paste_is_one_undo_step`). The V1-6
+plan states that model. What is missing is narrower than "undo does not work": it is that a **mistake inside an
+open field cannot be taken back except by retyping or by discarding the whole field**, which is not what a user
+expects from Ctrl+Z. Observed natively: paste `XY` over a selection, press Ctrl+Z, field still holds `aXYc`
+(`make text-acceptance-undo`, which asserts the expected behaviour and fails by design until this is decided).
+
+**Decision needed before implementation:**
+
+1. Undo depth for a field: one step, or a bounded stack shared with the document's history?
+2. How the two histories coexist: does Ctrl+Z inside a field ever reach document undo (today it can, since the
+   key is dispatched to the workspace), and what happens at the boundary when the field closes?
+3. What an uncommitted IME composition does to the stack — is a preedit edit undoable, or is the composition
+   cancelled first?
+4. Whether cancel-the-field (already available) remains the documented recovery, making this a nicety rather
+   than a defect — that is the cheapest outcome, and it must be stated explicitly if chosen.
+
+**Revisit when:** a user or reviewer hits it in practice, or before any claim that the editor behaves like a
+text editor. Reopening means answering the four points above, then turning `text-acceptance-undo` into a
+regression test.
+
+---
+
 ## Clipboard paste into editor canvases — **Promoted to v1 roadmap V1-6 through V1-8**
 
 **Wanted:** Paste clipboard text directly into applicable editor canvases, including

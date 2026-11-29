@@ -264,6 +264,66 @@ static void test_world_insert_invalid_inputs_unchanged(void **state) {
     assert_int_equal(world.num_decals, 0);
 }
 
+/* V1-7 I1 parity, headless: a material named with byte glyphs and the same material named with cell
+   references must produce the same frame. This is the check I1 owed — no display is involved because
+   raycast_render writes cells into a Grid, so the comparison is exact rather than a screenshot. */
+static void test_reference_and_ascii_material_render_identically(void **state) {
+    const uint16_t references[4] = {0x0023U, 0x0040U, 0x003AU, 0x002EU};
+    AssetRegistry ascii_assets;
+    AssetRegistry reference_assets;
+    WorldState ascii_world;
+    WorldState reference_world;
+    Camera cam;
+    Grid *ascii_grid = grid_create(10, 10);
+    Grid *reference_grid = grid_create(10, 10);
+    Map *m = map_create(5, 5);
+    int y;
+    int x;
+    (void)state;
+
+    map_set(m, 2, 0, 1); /* a wall to look at */
+    camera_init(&cam, 2.5, 2.5, -PI / 2.0, PI / 2.0);
+
+    assert_true(asset_registry_init(&ascii_assets));
+    asset_registry_set_palette(&ascii_assets, 1, (SDL_Color){200, 100, 50, 255},
+                               (SDL_Color){100, 150, 90, 255}, (SDL_Color){40, 40, 60, 255});
+    assert_true(asset_registry_set_material_ascii(&ascii_assets, 1, 1, "#@:."));
+
+    assert_true(asset_registry_init(&reference_assets));
+    asset_registry_set_palette(&reference_assets, 1, (SDL_Color){200, 100, 50, 255},
+                               (SDL_Color){100, 150, 90, 255}, (SDL_Color){40, 40, 60, 255});
+    asset_registry_set_material(&reference_assets, 1, 1, references, 4U);
+
+    world_init(&ascii_world);
+    world_init(&reference_world);
+    lighting_update_current(m, &ascii_world);
+    lighting_update_current(m, &reference_world);
+
+    raycast_render(ascii_grid, m, &cam, &ascii_assets, &ascii_world, NULL);
+    raycast_render(reference_grid, m, &cam, &reference_assets, &reference_world, NULL);
+
+    for (y = 0; y < 10; y++) {
+        for (x = 0; x < 10; x++) {
+            Cell left;
+            Cell right;
+            assert_true(grid_get(ascii_grid, x, y, &left));
+            assert_true(grid_get(reference_grid, x, y, &right));
+            if (left.glyph != right.glyph || left.fg.r != right.fg.r || left.fg.g != right.fg.g ||
+                left.fg.b != right.fg.b || left.bg.r != right.bg.r || left.bg.g != right.bg.g ||
+                left.bg.b != right.bg.b) {
+                fail_msg("cell (%d,%d) differs: ascii glyph %04X vs reference %04X", x, y,
+                         (unsigned)left.glyph, (unsigned)right.glyph);
+            }
+        }
+    }
+
+    grid_destroy(ascii_grid);
+    grid_destroy(reference_grid);
+    map_destroy(m);
+    asset_registry_clear(&ascii_assets);
+    asset_registry_clear(&reference_assets);
+}
+
 static void test_decal_rendering_wall(void **state) {
     (void)state;
     Grid *g = grid_create(10, 10);
@@ -276,7 +336,7 @@ static void test_decal_rendering_wall(void **state) {
     AssetRegistry assets;
     assert_true(asset_registry_init(&assets));
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -323,7 +383,7 @@ static void test_decal_rendering_floor(void **state) {
     SceneSurfaceView surfaces = {cells, 25U, 5, 5};
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
     assert_true(snprintf(assets.material_names[1],
                          sizeof(assets.material_names[1]), "1") > 0);
     for (size_t i = 0U; i < 25U; i++) cells[i].floor_material = 1U;
@@ -375,7 +435,7 @@ static void test_decal_fisheye_correction(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -501,7 +561,7 @@ static void test_decal_floor_continuous_sampling(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -552,7 +612,7 @@ static void test_decal_ceiling_continuous_sampling(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -603,7 +663,7 @@ static void test_decal_floor_glyph_order_2x2(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -656,7 +716,7 @@ static void test_decal_ceiling_glyph_order_2x2(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -708,7 +768,7 @@ static void test_decal_floor_glyph_row_order_4x1(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -761,7 +821,7 @@ static void test_decal_ceiling_glyph_row_order_4x1(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -815,7 +875,7 @@ static void test_decal_wall_glyph_grid_2x3(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -874,7 +934,7 @@ static void test_decal_wall_spacing_adjacent(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -921,7 +981,7 @@ static void test_decal_wall_authoritative_dimensions(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -977,7 +1037,7 @@ static void test_decal_wall_backface_rejected(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -1034,7 +1094,7 @@ static void test_decal_wall_orientation(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -1096,7 +1156,7 @@ static void test_decal_rendering_extreme_horizon_offsets(void **state) {
         (SDL_Color){255,255,255,255},
         (SDL_Color){255,255,255,255},
         (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
     world_init(&world);
     memset(&d, 0, sizeof(d));
     d.surface = DECAL_SURFACE_WALL;
@@ -1132,7 +1192,7 @@ static GlyphBounds render_single_wall_decal_bounds(double cam_x, uint8_t glyph) 
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -1183,7 +1243,7 @@ static void test_decal_floor_perspective_plane(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -1234,7 +1294,7 @@ static void test_decal_wall_size_respects_width(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -1286,7 +1346,7 @@ static void test_decal_oblique_cell_no_bbox_smear(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -1348,7 +1408,7 @@ static void test_decal_whitespace_preserved(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -1403,7 +1463,7 @@ static void test_decal_default_spacing_no_smear(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
 
     WorldState world;
     world_init(&world);
@@ -1468,7 +1528,7 @@ static void test_decal_default_spacing_explicit_overrides(void **state) {
     asset_registry_init(&assets_default);
     asset_registry_set_palette(&assets_default, 1,
         (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets_default, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets_default, 1, 1, "####");
     WorldState world_default;
     world_init(&world_default);
 
@@ -1508,7 +1568,7 @@ static void test_decal_default_spacing_explicit_overrides(void **state) {
     asset_registry_init(&assets_explicit);
     asset_registry_set_palette(&assets_explicit, 1,
         (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets_explicit, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets_explicit, 1, 1, "####");
     WorldState world_explicit;
     world_init(&world_explicit);
 
@@ -1560,7 +1620,7 @@ static void test_decal_default_spacing_surface_consistency(void **state) {
         asset_registry_init(&assets);
         asset_registry_set_palette(&assets, 1,
             (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-        asset_registry_set_material(&assets, 1, 1, "####");
+        asset_registry_set_material_ascii(&assets, 1, 1, "####");
         WorldState world;
         world_init(&world);
         Decal d;
@@ -1596,7 +1656,7 @@ static void test_decal_default_spacing_surface_consistency(void **state) {
         asset_registry_init(&assets);
         asset_registry_set_palette(&assets, 1,
             (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-        asset_registry_set_material(&assets, 1, 1, "####");
+        asset_registry_set_material_ascii(&assets, 1, 1, "####");
         WorldState world;
         world_init(&world);
         Decal d;
@@ -1632,7 +1692,7 @@ static void test_decal_default_spacing_surface_consistency(void **state) {
         asset_registry_init(&assets);
         asset_registry_set_palette(&assets, 1,
             (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-        asset_registry_set_material(&assets, 1, 1, "####");
+        asset_registry_set_material_ascii(&assets, 1, 1, "####");
         WorldState world;
         world_init(&world);
         Decal d;
@@ -1668,6 +1728,7 @@ int main(void) {
         cmocka_unit_test(test_world_decal_rejection_retains_caller_ownership),
         cmocka_unit_test(test_world_insert_boundaries),
         cmocka_unit_test(test_world_insert_invalid_inputs_unchanged),
+        cmocka_unit_test(test_reference_and_ascii_material_render_identically),
         cmocka_unit_test(test_decal_rendering_wall),
         cmocka_unit_test(test_decal_rendering_floor),
         cmocka_unit_test(test_decal_fisheye_correction),

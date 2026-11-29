@@ -283,8 +283,10 @@ static SpriteDocumentResult write_pattern_file(
     for (size_t y = 0U; y < frame->rows; y++) {
         if (fprintf(file, "pattern_%zu=", y) < 0) goto fail;
         for (size_t x = 0U; x < frame->cols; x++) {
-            uint8_t glyph = frame->cells[y * frame->cols + x].glyph;
-            if (fputc(glyph == 0U ? ' ' : (int)glyph, file) == EOF) goto fail;
+            uint16_t reference = frame->cells[y * frame->cols + x].glyph;
+            /* A byte row cannot carry a reference; refuse the save rather than truncate the cell. */
+            if (reference > 0x7FU) goto fail;
+            if (fputc(reference == 0U ? ' ' : (int)reference, file) == EOF) goto fail;
         }
         if (fputc('\n', file) == EOF || fprintf(file, "material_%zu=", y) < 0) goto fail;
         for (size_t x = 0U; x < frame->cols; x++) {

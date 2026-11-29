@@ -93,10 +93,10 @@ def main() -> int:
 
         typist = Typist(driver)
         if clipboard_payload is not None:
-            owner = ClipboardOwner(clipboard_payload)
+            owner = ClipboardOwner(clipboard_payload, os.environ.get("TEXT_CLIPBOARD_KIND", "text"))
             owner.start()
-            print(f"x11_clipboard_owned={owner.window:#x} bytes={len(owner.payload)}",
-                  file=sys.stderr, flush=True)
+            print(f"x11_clipboard_owned={owner.window:#x} kind={owner.kind} "
+                  f"bytes={len(owner.payload)}", file=sys.stderr, flush=True)
         for token in script.split():
             if token.startswith("text:"):
                 typist.type_text(token[len("text:"):])

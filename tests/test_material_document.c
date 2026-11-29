@@ -25,7 +25,8 @@ static int setup(void **state) {
     if (!mkdtemp(temp_directory)) return -1;
     if (!asset_registry_init(&assets)) return -1;
     asset_registry_set_palette(&assets, 1, color, color, color);
-    asset_registry_set_material(&assets, 1, 1, "1234");
+    { const uint16_t bands[4] = {(uint16_t)1, (uint16_t)2, (uint16_t)3, (uint16_t)4};
+      asset_registry_set_material(&assets, 1, 1, bands, 4U); }
     snprintf(assets.material_names[1], MATERIAL_NAME_CAPACITY, "existing");
     assets.material_count = 1U;
     return 0;
@@ -47,8 +48,8 @@ static int teardown(void **state) {
 static void test_create_edit_undo_redo_preview(void **state) {
     MaterialDocument document;
     Material preview;
-    const char initial[4] = {'#', '#', '#', '#'};
-    const char changed[4] = {'@', ':', '.', ' '};
+    const uint16_t initial[4] = {'#', '#', '#', '#'};
+    const uint16_t changed[4] = {'@', ':', '.', ' '};
     (void)state;
     material_document_init(&document);
     assert_int_equal(material_document_create(&document, &assets, "brick", 1,
@@ -58,20 +59,20 @@ static void test_create_edit_undo_redo_preview(void **state) {
     assert_int_equal(material_document_set_glyphs(&document, changed),
                      MATERIAL_DOCUMENT_OK);
     preview = material_document_preview(&document);
-    assert_memory_equal(preview.glyphs, changed, 4U);
+    assert_memory_equal(preview.glyphs, changed, sizeof(preview.glyphs));
     assert_int_equal(material_document_undo(&document), MATERIAL_DOCUMENT_OK);
-    assert_memory_equal(document.value.glyphs, initial, 4U);
+    assert_memory_equal(document.value.glyphs, initial, sizeof(document.value.glyphs));
     assert_int_equal(material_document_redo(&document), MATERIAL_DOCUMENT_OK);
-    assert_memory_equal(document.value.glyphs, changed, 4U);
+    assert_memory_equal(document.value.glyphs, changed, sizeof(document.value.glyphs));
     material_document_discard(&document);
-    assert_memory_equal(document.value.glyphs, initial, 4U);
+    assert_memory_equal(document.value.glyphs, initial, sizeof(document.value.glyphs));
     assert_true(material_document_is_dirty(&document));
     material_document_destroy(&document);
 }
 
 static void test_validation_rejects_bad_and_duplicate_names(void **state) {
     MaterialDocument document;
-    const char glyphs[4] = {'#', '#', '#', '#'};
+    const uint16_t glyphs[4] = {'#', '#', '#', '#'};
     (void)state;
     material_document_init(&document);
     assert_int_equal(material_document_create(&document, &assets, "bad/name", 1,
@@ -99,8 +100,8 @@ static void test_atomic_save_open_discard_and_registry_commit(void **state) {
     char path[1024];
     char content[256];
     FILE *file;
-    const char glyphs[4] = {'A', 'B', 'C', 'D'};
-    const char changed[4] = {'W', 'X', 'Y', 'Z'};
+    const uint16_t glyphs[4] = {'A', 'B', 'C', 'D'};
+    const uint16_t changed[4] = {'W', 'X', 'Y', 'Z'};
     uint32_t generation = assets.generation;
     (void)state;
     material_document_init(&document);
@@ -119,7 +120,7 @@ static void test_atomic_save_open_discard_and_registry_commit(void **state) {
         content[count] = '\0';
     }
     assert_int_equal(fclose(file), 0);
-    assert_string_equal(content, "id=2\npalette=1\nglyphs=ABCD\n");
+    assert_string_equal(content, "id=2\npalette=1\nglyphs=U+0041,U+0042,U+0043,U+0044\n");
     assert_int_equal(material_document_commit_to_registry(&document, &assets),
                      MATERIAL_DOCUMENT_OK);
     assert_string_equal(material_name_by_id(&assets, 2), "brick");
@@ -129,7 +130,7 @@ static void test_atomic_save_open_discard_and_registry_commit(void **state) {
     assert_int_equal(material_document_set_glyphs(&reopened, changed),
                      MATERIAL_DOCUMENT_OK);
     material_document_discard(&reopened);
-    assert_memory_equal(reopened.value.glyphs, glyphs, 4U);
+    assert_memory_equal(reopened.value.glyphs, glyphs, sizeof(reopened.value.glyphs));
     assert_false(material_document_is_dirty(&reopened));
     material_document_destroy(&reopened);
     material_document_destroy(&document);
@@ -137,7 +138,7 @@ static void test_atomic_save_open_discard_and_registry_commit(void **state) {
 
 static void test_failed_save_preserves_dirty_and_destination(void **state) {
     MaterialDocument document;
-    const char glyphs[4] = {'#', '#', '#', '#'};
+    const uint16_t glyphs[4] = {'#', '#', '#', '#'};
     char missing[1024];
     (void)state;
     material_document_init(&document);
@@ -153,7 +154,7 @@ static void test_failed_save_preserves_dirty_and_destination(void **state) {
 
 static void test_replacement_preserves_existing_id(void **state) {
     MaterialDocument document;
-    const char glyphs[4] = {'#', '#', '#', '#'};
+    const uint16_t glyphs[4] = {'#', '#', '#', '#'};
     (void)state;
     material_document_init(&document);
     assert_int_equal(material_document_create_replacement(
@@ -192,7 +193,7 @@ static void test_injected_precommit_failures_preserve_document_and_destination(
         MATERIAL_DOCUMENT_SAVE_FAULT_SYNC,
         MATERIAL_DOCUMENT_SAVE_FAULT_REPLACE
     };
-    const char glyphs[4] = {'A', 'B', 'C', 'D'};
+    const uint16_t glyphs[4] = {'A', 'B', 'C', 'D'};
     char path[1024];
     (void)state;
     snprintf(path, sizeof(path), "%s/brick.txt", temp_directory);
@@ -225,7 +226,7 @@ static void test_injected_precommit_failures_preserve_document_and_destination(
 
 static void test_committed_warning_updates_identity_snapshot_and_clean_state(void **state) {
     MaterialDocument document;
-    const char glyphs[4] = {'W', 'A', 'R', 'N'};
+    const uint16_t glyphs[4] = {'W', 'A', 'R', 'N'};
     char path[1024];
     char *bytes;
     uint32_t generation = assets.generation;
@@ -244,7 +245,7 @@ static void test_committed_warning_updates_identity_snapshot_and_clean_state(voi
     snprintf(path, sizeof(path), "%s/warning.txt", temp_directory);
     assert_string_equal(document.path, path);
     bytes = read_file(path);
-    assert_string_equal(bytes, "id=2\npalette=1\nglyphs=WARN\n");
+    assert_string_equal(bytes, "id=2\npalette=1\nglyphs=U+0057,U+0041,U+0052,U+004E\n");
     free(bytes);
     assert_int_equal(assets.generation, generation);
     material_document_destroy(&document);

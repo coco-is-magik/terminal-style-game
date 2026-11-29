@@ -125,7 +125,7 @@ static SceneCellOccupancy read_occupancy(
 }
 
 static void mark_material_loaded(AssetRegistry *assets, int id) {
-    asset_registry_set_material(assets, id, 1, "#");
+    asset_registry_set_material_ascii(assets, id, 1, "#");
     assert_true(snprintf(assets->material_names[id],
                          sizeof(assets->material_names[id]), "%d", id) > 0);
     assets->material_count++;

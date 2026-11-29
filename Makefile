@@ -144,6 +144,7 @@ TEST_SHA256_RUNNER           := $(BUILD_DIR)/test-sha256
 TEST_FONT_MANIFEST_RUNNER    := $(BUILD_DIR)/test-font-manifest
 TEST_FONT_FIT_RUNNER         := $(BUILD_DIR)/test-font-fit
 TEST_FONT_HEX_RUNNER         := $(BUILD_DIR)/test-font-hex
+TEST_GLYPH_REF_RUNNER        := $(BUILD_DIR)/test-glyph-ref
 TEST_GLYPH_SET_RUNNER        := $(BUILD_DIR)/test-glyph-set
 TEST_GLYPH_SOURCE_RUNNER     := $(BUILD_DIR)/test-glyph-source
 TEST_GLYPH_SET_FILE_RUNNER   := $(BUILD_DIR)/test-glyph-set-file
@@ -268,7 +269,7 @@ $(HEADER_STAMP): $(HEADERS) | dirs
 
 $(ALL_BINARY_TARGETS): $(HEADER_STAMP)
 
-.PHONY: text-acceptance-linux text-acceptance-clipboard font-determinism all run ui-theme-demo test test-build test-ui-standards check standards standards-core clean dirs verification-environment benchmark benchmark-headless stability stability-fast stability-headless benchmark-raycast benchmark-editor-highlight stability-editor-highlight stability-surface-render benchmark-surface-render benchmark-ui-field stability-ui-field stability-optical-render benchmark-colored-lighting benchmark-sprite-render r9-p1-memory-report benchmark-r9-multihit-trace benchmark-r9-optical-compositor benchmark-r9-mirror-trace benchmark-optical-runtime-view benchmark-heightfield-selective benchmark-optical-render asan ubsan sanitize leak leak-native leak-image leak-image-self-test test-leak-classifier test-platform-harness display-acceptance-linux platform-image-ubuntu-gcc platform-image-ubuntu-clang platform-image-fedora-gcc platform-image-alpine-gcc platform-images platform-test-ubuntu-gcc platform-test-ubuntu-clang platform-test-fedora-gcc platform-test-alpine-gcc platform-test-windows platform-bootstrap-windows-dependencies platform-survey platform-check coverage style check-static-analysis-policy check-unsafe-calls check-project-structure check-test-inventory check-legacy-unused check-current-renderer check-ui-workbench-frame matrix matrix-one smoke fontconv
+.PHONY: text-acceptance-linux text-acceptance-clipboard text-acceptance-undo display-suite display-suite-app check-display-isolation font-determinism all run ui-theme-demo test test-build test-ui-standards check standards standards-core clean dirs verification-environment benchmark benchmark-headless stability stability-fast stability-headless benchmark-raycast benchmark-editor-highlight stability-editor-highlight stability-surface-render benchmark-surface-render benchmark-ui-field stability-ui-field stability-optical-render benchmark-colored-lighting benchmark-sprite-render r9-p1-memory-report benchmark-r9-multihit-trace benchmark-r9-optical-compositor benchmark-r9-mirror-trace benchmark-optical-runtime-view benchmark-heightfield-selective benchmark-optical-render asan ubsan sanitize leak leak-native leak-image leak-image-self-test test-leak-classifier test-platform-harness display-acceptance-linux platform-image-ubuntu-gcc platform-image-ubuntu-clang platform-image-fedora-gcc platform-image-alpine-gcc platform-images platform-test-ubuntu-gcc platform-test-ubuntu-clang platform-test-fedora-gcc platform-test-alpine-gcc platform-test-windows platform-bootstrap-windows-dependencies platform-survey platform-check coverage style check-static-analysis-policy check-unsafe-calls check-project-structure check-test-inventory check-legacy-unused check-current-renderer check-ui-workbench-frame matrix matrix-one smoke fontconv
 .PHONY: ui-motion-demo ui-workbench ui-editor
 
 
@@ -307,7 +308,8 @@ SRC_TEXT_UTF8     := src/text_utf8.c $(UTF8PROC_SRC)
 SRC_GRID          := src/grid.c src/text_bidi.c $(SRC_TEXT_UTF8)
 SRC_MATH          := src/math.c
 SRC_MAP           := src/map.c
-SRC_ASSETS        := src/assets.c
+SRC_GLYPH_REF     := src/glyph_ref.c
+SRC_ASSETS        := src/assets.c $(SRC_GLYPH_REF)
 SRC_WORLD         := src/world.c
 SRC_INPUT         := src/input.c
 SRC_CAMERA        := src/camera.c
@@ -787,6 +789,10 @@ $(TEST_FONT_HEX_RUNNER): tests/test_font_hex.c src/font_hex.c | dirs
 $(TEST_GLYPH_SET_RUNNER): tests/test_glyph_set.c src/glyph_set.c src/sha256.c | dirs
 	$(CC) $(CFLAGS) $(INCLUDES) tests/test_glyph_set.c src/glyph_set.c src/sha256.c \
 		-o $(TEST_GLYPH_SET_RUNNER) $(TEST_LIBS) $(RPATH)
+
+$(TEST_GLYPH_REF_RUNNER): tests/test_glyph_ref.c src/glyph_ref.c | dirs
+	$(CC) $(CFLAGS) $(INCLUDES) tests/test_glyph_ref.c src/glyph_ref.c \
+		-o $(TEST_GLYPH_REF_RUNNER) $(TEST_LIBS) $(RPATH)
 
 $(MAPGEN_TOOL): tools/mapgen.c src/mapgen.c src/mapgen_seed.c $(TEST_SCENE_DOCUMENT_SRC) | dirs
 	$(CC) $(CFLAGS) $(INCLUDES) tools/mapgen.c src/mapgen.c src/mapgen_seed.c $(TEST_SCENE_DOCUMENT_SRC) \
@@ -1357,7 +1363,7 @@ TEST_RUNNERS := $(TEST_DEPS_RUNNER) $(TEST_CORE_RUNNER) $(TEST_DECALS_RUNNER) \
 	$(TEST_UI_ELE_RUNNER) $(TEST_RGBA_PARSE_RUNNER) $(TEST_NUMBER_PARSE_RUNNER) \
 	$(TEST_PLATFORM_CAPABILITIES_RUNNER) $(TEST_PLATFORM_NUMBER_RUNNER) \
 	$(TEST_SCENE_DOCUMENT_RUNNER) $(TEST_SCENE_FORMAT_RUNNER) $(TEST_MAPGEN_RUNNER) \
-	$(TEST_MAPGEN_SEED_RUNNER) $(TEST_SHA256_RUNNER) $(TEST_FONT_MANIFEST_RUNNER) $(TEST_FONT_FIT_RUNNER) $(TEST_FONT_HEX_RUNNER) $(TEST_GLYPH_SET_RUNNER) $(TEST_GLYPH_SOURCE_RUNNER) $(TEST_GLYPH_SET_FILE_RUNNER) $(TEST_GLYPH_PAINT_RUNNER) $(TEST_GLYPH_MISSING_SENTINEL_RUNNER) $(TEST_TEXT_UTF8_RUNNER) $(TEST_GRID_PRINT_RUNNER) $(TEST_TEXT_EDIT_RUNNER) $(TEST_UI_TEXT_RUNNER) $(TEST_PLATFORM_CLIPBOARD_RUNNER) $(TEST_TEXT_BIDI_RUNNER) \
+	$(TEST_MAPGEN_SEED_RUNNER) $(TEST_SHA256_RUNNER) $(TEST_FONT_MANIFEST_RUNNER) $(TEST_FONT_FIT_RUNNER) $(TEST_FONT_HEX_RUNNER) $(TEST_GLYPH_SET_RUNNER) $(TEST_GLYPH_SOURCE_RUNNER) $(TEST_GLYPH_SET_FILE_RUNNER) $(TEST_GLYPH_PAINT_RUNNER) $(TEST_GLYPH_MISSING_SENTINEL_RUNNER) $(TEST_TEXT_UTF8_RUNNER) $(TEST_GRID_PRINT_RUNNER) $(TEST_TEXT_EDIT_RUNNER) $(TEST_UI_TEXT_RUNNER) $(TEST_PLATFORM_CLIPBOARD_RUNNER) $(TEST_TEXT_BIDI_RUNNER) $(TEST_GLYPH_REF_RUNNER) \
 	$(TEST_COMMAND_SYSTEM_RUNNER) $(TEST_EDITOR_SELECTION_RUNNER) \
 	$(TEST_EDITOR_HIGHLIGHT_RUNNER) $(TEST_EDITOR_DOMAIN_RUNNER) \
 	$(TEST_UNIFIED_EDITOR_RUNNER) $(TEST_ENTITY_TRIGGER_SESSION_RUNNER) \
@@ -1421,6 +1427,7 @@ test: $(TEST_RUNNERS)
 	./$(TEST_FONT_MANIFEST_RUNNER)
 		./$(TEST_FONT_FIT_RUNNER)
 	./$(TEST_FONT_HEX_RUNNER)
+	./$(TEST_GLYPH_REF_RUNNER)
 	./$(TEST_GLYPH_SET_RUNNER)
 	./$(TEST_GLYPH_SOURCE_RUNNER)
 	./$(TEST_GLYPH_SET_FILE_RUNNER)
@@ -1550,7 +1557,7 @@ check: all test standards
 standards: style check-static-analysis-policy standards-core
 
 standards-core: check-unsafe-calls check-project-structure check-test-inventory \
-	check-legacy-unused check-current-renderer check-ui-workbench-policy
+	check-legacy-unused check-current-renderer check-ui-workbench-policy check-display-isolation
 
 .PHONY: check-ui-workbench-policy ui-workbench-frame
 ui-workbench-frame: $(UI_WORKBENCH_FRAME_TOOL)
@@ -1805,6 +1812,26 @@ smoke: all
 
 display-acceptance-linux: all
 	@tools/display-acceptance/run-x11.sh
+
+# Every check that needs a display, run on displays of their own: nothing appears on the desktop the
+# person at the machine is using, and nothing touches their clipboard. See private-display.sh.
+display-suite: all
+	@tools/display-acceptance/suite.sh
+
+# Known gap, deliberately outside the suite: a paste into a text field is one edit but there is no field
+# undo stack, so Ctrl+Z leaves it in place (`aXYc`, observed). This target asserts the wanted behaviour and
+# therefore fails today; it is kept so the gap is visible and becomes a regression test the moment field
+# undo exists.
+text-acceptance-undo: all
+	@TEXT_ACCEPTANCE_CASE=undo tools/display-acceptance/run-x11-text.sh
+
+# One case at a time, for narrowing a failure without re-running the suite.
+display-suite-app: all
+	@tools/display-acceptance/run-app-isolated.sh
+
+# Fails if a display-facing check stops containing itself.
+check-display-isolation:
+	@tools/display-acceptance/check-isolation.sh
 
 text-acceptance-linux: all
 	@tools/display-acceptance/run-x11-text.sh

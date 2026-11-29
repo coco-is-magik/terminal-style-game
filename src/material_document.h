@@ -13,7 +13,7 @@ typedef struct {
     char name[MATERIAL_NAME_CAPACITY];
     uint16_t id;
     uint16_t palette_id;
-    uint8_t glyphs[4];
+    uint16_t glyphs[4];
 } MaterialDocumentValue;
 
 typedef struct {
@@ -56,14 +56,14 @@ MaterialDocumentResult material_document_create(MaterialDocument *document,
                                                 const AssetRegistry *assets,
                                                 const char *name,
                                                 uint16_t palette_id,
-                                                const char glyphs[4]);
+                                                const uint16_t glyphs[4]);
 MaterialDocumentResult material_document_create_replacement(
     MaterialDocument *document,
     const AssetRegistry *assets,
     uint16_t id,
     const char *name,
     uint16_t palette_id,
-    const char glyphs[4]
+    const uint16_t glyphs[4]
 );
 MaterialDocumentResult material_document_open(MaterialDocument *document,
                                               const AssetRegistry *assets,
@@ -76,7 +76,7 @@ MaterialDocumentResult material_document_set_palette(MaterialDocument *document,
                                                      const AssetRegistry *assets,
                                                      uint16_t palette_id);
 MaterialDocumentResult material_document_set_glyphs(MaterialDocument *document,
-                                                    const char glyphs[4]);
+                                                    const uint16_t glyphs[4]);
 MaterialDocumentResult material_document_undo(MaterialDocument *document);
 MaterialDocumentResult material_document_redo(MaterialDocument *document);
 void material_document_discard(MaterialDocument *document);

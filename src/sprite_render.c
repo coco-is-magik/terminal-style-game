@@ -118,7 +118,7 @@ static void render_sprite(
             if (source_x < 0 || source_x >= sprite->cols) continue;
             pattern_cell = sprite->pattern[
                 (size_t)source_y * (size_t)sprite->cols + (size_t)source_x];
-            if (pattern_cell.glyph == 0U || pattern_cell.glyph == (uint8_t)' ' ||
+            if (pattern_cell.glyph == 0U || pattern_cell.glyph == 0x20U ||
                 !material_id_is_loaded(assets, pattern_cell.material_id)) continue;
             output_index = (size_t)y * (size_t)grid->width + (size_t)x;
             if (bounded_occlusion) {

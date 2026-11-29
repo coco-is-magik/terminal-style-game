@@ -209,7 +209,7 @@ static void test_renderer_backend_init_invalid(void **state) {
     assert_null(ren);
 }
 
-static void test_renderer_backend_instrumentation(void **state) {
+static void test_renderer_destroy_null(void **state) {
     (void)state;
     renderer_destroy(NULL);
 }
@@ -417,7 +417,7 @@ static void mark_test_material_loaded(
     int palette_id,
     const char *glyphs
 ) {
-    asset_registry_set_material(assets, id, palette_id, glyphs);
+    asset_registry_set_material_ascii(assets, id, palette_id, glyphs);
     assert_true(snprintf(assets->material_names[id],
                          sizeof(assets->material_names[id]), "%d", id) > 0);
 }
@@ -851,7 +851,7 @@ static void test_rendered_point_light_affects_ceiling_walls_and_floor(void **sta
         (SDL_Color){255, 255, 255, 255},
         (SDL_Color){150, 150, 150, 255},
         (SDL_Color){50, 50, 50, 255});
-    asset_registry_set_material(&assets, 1, 1, "#x-.");
+    asset_registry_set_material_ascii(&assets, 1, 1, "#x-.");
     world_init(&world);
     world.has_authored_ambient = true;
     world.ambient_intensity = 0.05;
@@ -1143,7 +1143,7 @@ static void test_raycast_render_output(void **state) {
     AssetRegistry assets;
     asset_registry_init(&assets);
     asset_registry_set_palette(&assets, 1, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255}, (SDL_Color){255,255,255,255});
-    asset_registry_set_material(&assets, 1, 1, "#x-.");
+    asset_registry_set_material_ascii(&assets, 1, 1, "#x-.");
 
     WorldState world;
     world_init(&world);
@@ -1191,7 +1191,7 @@ static void test_raycast_render_extreme_horizon_offsets(void **state) {
         (SDL_Color){255, 255, 255, 255},
         (SDL_Color){255, 255, 255, 255},
         (SDL_Color){255, 255, 255, 255});
-    asset_registry_set_material(&assets, 1, 1, "#x-.");
+    asset_registry_set_material_ascii(&assets, 1, 1, "#x-.");
     world_init(&world);
     lighting_update_current(m, &world);
 
@@ -1228,7 +1228,7 @@ static void test_raycast_render_has_no_fixed_width_cutoff(void **state) {
         (SDL_Color){255, 255, 255, 255},
         (SDL_Color){255, 255, 255, 255}
     );
-    asset_registry_set_material(&assets, 1, 1, "#x-.");
+    asset_registry_set_material_ascii(&assets, 1, 1, "#x-.");
     world_init(&world);
 
     lighting_update_current(m, &world);
@@ -1514,7 +1514,7 @@ int main(void) {
         cmocka_unit_test(test_timing_math),
         cmocka_unit_test(test_perf_stats),
         cmocka_unit_test(test_renderer_backend_init_invalid),
-        cmocka_unit_test(test_renderer_backend_instrumentation),
+        cmocka_unit_test(test_renderer_destroy_null),
         cmocka_unit_test(test_renderer_restore_merge_no_overlap),
         cmocka_unit_test(test_renderer_restore_merge_overlap_and_capacity),
         cmocka_unit_test(test_renderer_restore_merge_ignores_invalid_dirty_index),

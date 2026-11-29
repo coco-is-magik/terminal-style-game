@@ -22,6 +22,7 @@
  */
 
 #include "assets.h"        /* AssetRegistry, Palette, Material, SpriteAsset, PatternCell */
+#include "glyph_ref.h"
 #include "checked_size.h"
 #include <math.h>
 #include <stdlib.h>
@@ -128,33 +129,58 @@ void asset_registry_set_palette(AssetRegistry *reg, int id, SDL_Color n, SDL_Col
  *
  * A material combines:
  *   - A reference to a palette (which provides the colour scheme)
- *   - Up to four glyph characters, one per distance band (near, mid, far, very_far)
+ *   - Up to four glyph references, one per distance band (near, mid, far, very_far)
  *
  * The renderer picks which glyph to draw based on the wall distance:
- * glyphs[0] = very close, glyphs[1] = medium, glyphs[2] = far,
- * glyphs[3] = very far.
+ * glyphs[0] = very close, glyphs[1] = medium, glyphs[2] = far, glyphs[3] = very far.
  *
- * The glyph_set string is expected to be 0–4 characters long.  Any missing
- * characters default to a space ' '.
+ * References are codepoints (see glyph_ref.h), not bytes: the value stored here is the same domain as
+ * `Cell.glyph`, so nothing is narrowed between an authored material and the cell it becomes. A band the
+ * caller does not supply is blank (U+0020), which is what the old byte version did with `' '`.
  *
  * @param reg        AssetRegistry to write into
  * @param id         Material index (0–255)
  * @param pal_id     Palette ID that this material's colour comes from
- * @param glyph_set  Pointer to a string of 1–4 glyphs (e.g. "#@:.")
+ * @param glyphs     Up to four references, nearest band first; NULL means "all blank"
+ * @param count      How many entries `glyphs` holds, 0–4
  */
-void asset_registry_set_material(AssetRegistry *reg, int id, int pal_id, const char *glyph_set) {
+void asset_registry_set_material(AssetRegistry *reg, int id, int pal_id, const uint16_t *glyphs,
+                                 unsigned count) {
+    unsigned i;
+
     if (!reg || !reg->materials || id < 0 || id > ASSET_ID_MAX ||
         pal_id < 0 || pal_id > ASSET_ID_MAX) return;
     reg->materials[id].id = id;
     reg->materials[id].palette_id = pal_id;
 
-    /* Copy up to 4 glyph characters; pad remaining positions with spaces.
-     * For example glyph_set="#@:."  ->  glyphs = {'#', '@', ':', '.'}
-     *                glyph_set="#"     ->  glyphs = {'#', ' ', ' ', ' '} */
-    for (int i = 0; i < 4; i++) {
-        reg->materials[id].glyphs[i] =
-            (glyph_set && i < (int)strlen(glyph_set)) ? (uint8_t)glyph_set[i] : (uint8_t)' ';
+    /* Copy what the caller supplied; pad the remaining bands with a blank reference.
+     * For example glyphs="#@:." ->  {U+0023, U+0040, U+003A, U+002E}
+     *                  "#"    ->  {U+0023, U+0020, U+0020, U+0020} */
+    for (i = 0U; i < 4U; i++) {
+        reg->materials[id].glyphs[i] = (glyphs && i < count) ? glyphs[i] : (uint16_t)' ';
     }
+}
+
+bool asset_registry_set_material_ascii(AssetRegistry *reg, int id, int pal_id, const char *characters) {
+    /* Zeroed rather than left undefined: the empty string leaves count at 0, so nothing is read, but a reader
+       (and a static analyser) should not have to reason across the call to know that. */
+    uint16_t references[4] = {0U, 0U, 0U, 0U};
+    unsigned count = 0U;
+    size_t index;
+
+    if (!characters) {
+        asset_registry_set_material(reg, id, pal_id, NULL, 0U);
+        return true;
+    }
+    for (index = 0U; characters[index] != '\0'; index++) {
+        if (index >= 4U) return false;
+        if (glyph_ref_parse_character(characters + index, 1U, &references[index]) != GLYPH_REF_OK) {
+            return false;
+        }
+        count++;
+    }
+    asset_registry_set_material(reg, id, pal_id, references, count);
+    return true;
 }
 
 /**

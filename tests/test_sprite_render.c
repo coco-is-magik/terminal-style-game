@@ -61,7 +61,7 @@ static void fixture_destroy(Fixture *fixture) {
 
 static void add_material(Fixture *fixture, int id, SDL_Color color) {
     asset_registry_set_palette(&fixture->assets, id, color, color, color);
-    asset_registry_set_material(&fixture->assets, id, id, "####");
+    asset_registry_set_material_ascii(&fixture->assets, id, id, "####");
     (void)snprintf(fixture->assets.material_names[id], MATERIAL_NAME_CAPACITY,
                    "%d", id);
 }

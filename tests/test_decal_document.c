@@ -31,7 +31,7 @@ static int setup(void **state) {
     if (!mkdtemp(temp_directory)) return -1;
     if (!asset_registry_init(&assets)) return -1;
     asset_registry_set_palette(&assets, 1, color, color, color);
-    asset_registry_set_material(&assets, 1, 1, "####");
+    asset_registry_set_material_ascii(&assets, 1, 1, "####");
     snprintf(assets.material_names[1], MATERIAL_NAME_CAPACITY, "ink");
     assets.material_count = 1U;
     if (!asset_registry_set_decal_pattern(&assets, 1, 1, 1, &existing)) return -1;

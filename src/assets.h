@@ -60,7 +60,7 @@ typedef struct {
 typedef struct {
     int id;                  /* Material ID (1–255) */
     int palette_id;          /* Index into AssetRegistry.palettes[] */
-    uint8_t glyphs[4];       /* Distance-ordered glyph characters */
+    uint16_t glyphs[4];      /* Distance-ordered glyph references (codepoints), see glyph_ref.h */
 } Material;
 
 /**
@@ -71,7 +71,7 @@ typedef struct {
  * the other cells in the same decal/sprite.
  */
 typedef struct {
-    uint8_t glyph;           /* Character to render */
+    uint16_t glyph;          /* Cell reference (codepoint), see glyph_ref.h */
     uint16_t material_id;    /* Material index for colouring this cell */
 } PatternCell;
 
@@ -185,15 +185,29 @@ void asset_registry_set_palette(AssetRegistry *reg, int id, SDL_Color n, SDL_Col
 /**
  * asset_registry_set_material() — Register a material
  *
- * Associates a palette with up to 4 glyphs for distance-based rendering.
- * Missing glyphs default to space ' '.
+ * Associates a palette with up to 4 glyphs for distance-based rendering. Each glyph is a **cell
+ * reference** — a codepoint in U+0000–U+FFFF — not a byte, so an authored material can name anything a
+ * converted face can draw. Fewer than four references means the remaining bands are blank (U+0020).
  *
  * @param reg        AssetRegistry to write into
  * @param id         Material index (0–255)
  * @param pal_id     Palette ID for colouring
- * @param glyph_set  String of 1–4 glyphs (e.g. "#@:.")
+ * @param glyphs     Up to four references, nearest band first; NULL means "all blank"
+ * @param count      How many entries `glyphs` holds, 0–4
  */
-void asset_registry_set_material(AssetRegistry *reg, int id, int pal_id, const char *glyph_set);
+void asset_registry_set_material(AssetRegistry *reg, int id, int pal_id, const uint16_t *glyphs,
+                                 unsigned count);
+
+/**
+ * asset_registry_set_material_ascii() — the same, from one to four plain ASCII characters.
+ *
+ * A convenience for authoring and tests that name characters rather than references (e.g. `"#@:."`). Each
+ * character becomes its codepoint through the shared codec, and a byte above 0x7F is **refused** rather than
+ * reinterpreted: a UTF-8 character is several bytes, and splitting it into "glyphs" is the defect the
+ * reference form exists to prevent. Returns false and leaves the material untouched when the string is longer
+ * than four characters or holds a non-ASCII byte.
+ */
+bool asset_registry_set_material_ascii(AssetRegistry *reg, int id, int pal_id, const char *characters);
 
 /**
  * palette_sample() — Sample a colour from a palette at a given distance and light level

@@ -2,6 +2,7 @@
 
 #include "material_document.h"
 #include "material_document_internal.h"
+#include "glyph_ref.h"
 #include "platform_fs.h"
 
 #include <ctype.h>
@@ -109,7 +110,7 @@ MaterialDocumentResult material_document_create(MaterialDocument *document,
                                                 const AssetRegistry *assets,
                                                 const char *name,
                                                 uint16_t palette_id,
-                                                const char glyphs[4]) {
+                                                const uint16_t glyphs[4]) {
     MaterialDocumentValue value;
     MaterialDocumentResult result;
     uint16_t id;
@@ -119,7 +120,7 @@ MaterialDocumentResult material_document_create(MaterialDocument *document,
     value.id = id;
     value.palette_id = palette_id;
     if (name) snprintf(value.name, sizeof(value.name), "%s", name);
-    memcpy(value.glyphs, glyphs, 4U);
+    memcpy(value.glyphs, glyphs, sizeof(value.glyphs));
     result = validate_value(&value, assets);
     if (result != MATERIAL_DOCUMENT_OK) return result;
     material_document_destroy(document);
@@ -135,7 +136,7 @@ MaterialDocumentResult material_document_create_replacement(
     uint16_t id,
     const char *name,
     uint16_t palette_id,
-    const char glyphs[4]
+    const uint16_t glyphs[4]
 ) {
     MaterialDocumentValue value;
     MaterialDocumentResult result;
@@ -147,7 +148,7 @@ MaterialDocumentResult material_document_create_replacement(
     value.id = id;
     value.palette_id = palette_id;
     if (name) snprintf(value.name, sizeof(value.name), "%s", name);
-    memcpy(value.glyphs, glyphs, 4U);
+    memcpy(value.glyphs, glyphs, sizeof(value.glyphs));
     result = validate_value(&value, assets);
     if (result != MATERIAL_DOCUMENT_OK) return result;
     material_document_destroy(document);
@@ -171,7 +172,7 @@ MaterialDocumentResult material_document_open(MaterialDocument *document,
     memset(&value, 0, sizeof(value));
     value.id = id;
     value.palette_id = (uint16_t)assets->materials[id].palette_id;
-    memcpy(value.glyphs, assets->materials[id].glyphs, 4U);
+    memcpy(value.glyphs, assets->materials[id].glyphs, sizeof(value.glyphs));
     snprintf(value.name, sizeof(value.name), "%s", material_name_by_id(assets, id));
     if (snprintf(path, sizeof(path), "%s/%s.txt", material_directory,
                  value.name) >= (int)sizeof(path)) return MATERIAL_DOCUMENT_IO_ERROR;
@@ -210,11 +211,11 @@ MaterialDocumentResult material_document_set_palette(MaterialDocument *document,
 }
 
 MaterialDocumentResult material_document_set_glyphs(MaterialDocument *document,
-                                                    const char glyphs[4]) {
+                                                    const uint16_t glyphs[4]) {
     MaterialDocumentValue value;
     if (!document || !glyphs) return MATERIAL_DOCUMENT_INVALID_ARGUMENT;
     value = document->value;
-    memcpy(value.glyphs, glyphs, 4U);
+    memcpy(value.glyphs, glyphs, sizeof(value.glyphs));
     return push_change(document, value);
 }
 
@@ -258,7 +259,7 @@ Material material_document_preview(const MaterialDocument *document) {
     if (!document) return material;
     material.id = document->value.id;
     material.palette_id = document->value.palette_id;
-    memcpy(material.glyphs, document->value.glyphs, 4U);
+    memcpy(material.glyphs, document->value.glyphs, sizeof(material.glyphs));
     return material;
 }
 
@@ -286,11 +287,20 @@ static MaterialDocumentResult atomic_write(
         unlink(temp_path);
         return MATERIAL_DOCUMENT_IO_ERROR;
     }
-    if (fprintf(file, "id=%u\npalette=%u\nglyphs=%c%c%c%c\n",
+    if (fprintf(file, "id=%u\npalette=%u\nglyphs=",
                 (unsigned)document->value.id,
-                (unsigned)document->value.palette_id,
-                document->value.glyphs[0], document->value.glyphs[1],
-                document->value.glyphs[2], document->value.glyphs[3]) < 0) failed = true;
+                (unsigned)document->value.palette_id) < 0) failed = true;
+    /* Canonical form: one reference per distance band, comma-separated. The reader still accepts the
+       four-raw-character form every earlier build wrote, so old files load and new files are unambiguous. */
+    if (!failed) {
+        unsigned band;
+        for (band = 0U; band < 4U && !failed; band++) {
+            char form[GLYPH_REF_TEXT_CAPACITY];
+            if (glyph_ref_encode(document->value.glyphs[band], form, sizeof(form)) != GLYPH_REF_OK ||
+                fprintf(file, "%s%s", band == 0U ? "" : ",", form) < 0) failed = true;
+        }
+        if (!failed && fprintf(file, "\n") < 0) failed = true;
+    }
     if (!failed && fflush(file) != 0) failed = true;
     if (!failed && fault != MATERIAL_DOCUMENT_SAVE_FAULT_SYNC) {
         sync_result = platform_fs_sync_file(file, &platform_error);
@@ -385,16 +395,13 @@ MaterialDocumentResult material_document_save_as(MaterialDocument *document,
 
 MaterialDocumentResult material_document_commit_to_registry(
     const MaterialDocument *document, AssetRegistry *assets) {
-    char glyphs[5];
     bool was_loaded;
     if (!document || !assets || !document->path) {
         return MATERIAL_DOCUMENT_INVALID_ARGUMENT;
     }
-    memcpy(glyphs, document->value.glyphs, 4U);
-    glyphs[4] = '\0';
     was_loaded = material_id_is_loaded(assets, document->value.id);
-    asset_registry_set_material(assets, document->value.id,
-                                document->value.palette_id, glyphs);
+    asset_registry_set_material(assets, document->value.id, document->value.palette_id,
+                                document->value.glyphs, 4U);
     snprintf(assets->material_names[document->value.id], MATERIAL_NAME_CAPACITY,
              "%s", document->value.name);
     if (!was_loaded) assets->material_count++;

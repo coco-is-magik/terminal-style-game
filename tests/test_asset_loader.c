@@ -153,6 +153,47 @@ static void test_overlong_material_name_is_ignored_without_partial_state(void **
     asset_registry_clear(&assets);
 }
 
+/* V1-7 I1: a material's four bands are cell references now, and both the canonical and the legacy form load.
+   The canonical value here is U+3042 (あ) — a codepoint no byte could ever have carried, which is the point of
+   the change: before this, a material could only name Latin-1. */
+static void test_material_bands_accept_both_forms_and_unicode(void **state) {
+    AssetRegistry assets;
+    (void)state;
+    write_text("palettes/1.txt",
+               "near=10,20,30,255\nmid=4,5,6,255\nfar=1,2,3,255\n");
+    write_text("materials/alpha.txt", "palette=1\nglyphs=U+3042,U+0042,U+002E,U+0020\n");
+    write_text("materials/beta.txt", "palette=1\nglyphs=#@:.\n");
+    assert_true(asset_registry_init(&assets));
+    assert_true(asset_loader_load_registry(&assets, root));
+
+    /* alpha sorts first, so it takes slot 1; beta takes slot 2. */
+    assert_int_equal(assets.materials[1].glyphs[0], 0x3042U);
+    assert_int_equal(assets.materials[1].glyphs[1], 0x0042U);
+    assert_int_equal(assets.materials[1].glyphs[3], 0x0020U);
+    assert_int_equal(assets.materials[2].glyphs[0], 0x0023U);
+    assert_int_equal(assets.materials[2].glyphs[3], 0x002EU);
+    asset_registry_clear(&assets);
+}
+
+/* A malformed band list refuses that material rather than loading a half-interpreted one: mixed forms, a fifth
+   band, and an unreadable reference are all defects in the file, not things to guess past. */
+static void test_malformed_glyph_bands_refuse_the_material(void **state) {
+    AssetRegistry assets;
+    (void)state;
+    write_text("palettes/1.txt",
+               "near=10,20,30,255\nmid=4,5,6,255\nfar=1,2,3,255\n");
+    write_text("materials/alpha.txt", "palette=1\nglyphs=U+0023,##\n");
+    write_text("materials/5.txt", "palette=1\nglyphs=U+0023,U+0024,U+0025,U+0026,U+0027\n");
+    write_text("materials/beta.txt", "palette=1\nglyphs=U+GGGG\n");
+    assert_true(asset_registry_init(&assets));
+    assert_true(asset_loader_load_registry(&assets, root));
+    assert_false(material_id_is_loaded(&assets, 1));
+    assert_false(material_id_is_loaded(&assets, 5));
+    assert_false(material_id_is_loaded(&assets, 2));
+    assert_int_equal(assets.material_count, 0U);
+    asset_registry_clear(&assets);
+}
+
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test_setup_teardown(test_valid_and_deterministic_registry_load,
@@ -165,7 +206,11 @@ int main(void) {
                                         setup, teardown),
         cmocka_unit_test_setup_teardown(
             test_overlong_material_name_is_ignored_without_partial_state,
-            setup, teardown)
+            setup, teardown),
+        cmocka_unit_test_setup_teardown(test_material_bands_accept_both_forms_and_unicode,
+                                        setup, teardown),
+        cmocka_unit_test_setup_teardown(test_malformed_glyph_bands_refuse_the_material,
+                                        setup, teardown)
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
 }

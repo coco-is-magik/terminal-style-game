@@ -111,8 +111,8 @@ int main(void) {
     asset_registry_set_palette(
         &assets, 2, (SDL_Color){80, 220, 160, 255},
         (SDL_Color){50, 160, 110, 255}, (SDL_Color){25, 80, 55, 255});
-    asset_registry_set_material(&assets, 1, 1, "#x-.");
-    asset_registry_set_material(&assets, 2, 2, "@o:.");
+    asset_registry_set_material_ascii(&assets, 1, 1, "#x-.");
+    asset_registry_set_material_ascii(&assets, 2, 2, "@o:.");
     (void)snprintf(assets.material_names[1], MATERIAL_NAME_CAPACITY, "1");
     (void)snprintf(assets.material_names[2], MATERIAL_NAME_CAPACITY, "2");
     assets.sprites[1].cols = 3;

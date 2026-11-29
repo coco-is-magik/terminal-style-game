@@ -46,6 +46,7 @@
  */
 
 #include "asset_loader.h"
+#include "glyph_ref.h"
 #include "map_loader.h"
 #include "config.h"
 #include "checked_size.h"
@@ -197,6 +198,48 @@ static bool load_palette(AssetRegistry *reg, int id, const char *filepath) {
  * =================================================================== */
 
 /**
+ * parse_glyph_bands() — read a `glyphs=` value into distance-band references.
+ *
+ * Two forms are accepted, because a document written by any earlier build has to keep loading:
+ *
+ *   - canonical: comma-separated references, e.g. `U+0023,U+0040,U+003A,U+002E`
+ *   - legacy:    one to four raw characters, e.g. `#@:.`
+ *
+ * A value is one form or the other — mixing them is refused rather than guessed at, and so is a fifth band.
+ * Returns false on a malformed value; on success `*out_count` says how many bands were supplied (0–4) and the
+ * caller fills the rest with blank.
+ */
+static bool parse_glyph_bands(const char *value, uint16_t out[4], unsigned *out_count) {
+    size_t length;
+    unsigned count = 0U;
+
+    if (!value || !out || !out_count) return false;
+    length = strlen(value);
+
+    if (strchr(value, ',') != NULL) {
+        size_t start = 0U;
+        for (;;) {
+            const char *comma = strchr(value + start, ',');
+            size_t end = comma ? (size_t)(comma - value) : length;
+            if (count >= 4U) return false;                 /* a fifth band */
+            if (glyph_ref_parse(value + start, end - start, &out[count]) != GLYPH_REF_OK) return false;
+            count++;
+            if (!comma) break;
+            start = end + 1U;
+        }
+    } else {
+        size_t index;
+        if (length > 4U) return false;
+        for (index = 0U; index < length; index++) {
+            if (glyph_ref_parse_character(value + index, 1U, &out[index]) != GLYPH_REF_OK) return false;
+            count++;
+        }
+    }
+    *out_count = count;
+    return true;
+}
+
+/**
  * load_material() — Load a material definition file and register it
  *
  * A material associates a palette with a set of glyphs; different glyphs
@@ -213,7 +256,9 @@ static bool load_material(AssetRegistry *reg, int id, const char *filepath) {
 
     bool valid = true;
     int pal_id = 0;
-    char glyphs[5] = "    ";   /* Up to 4 glyphs + NUL; defaults to spaces */
+    /* Four references, blank by default — the same default the byte form had. */
+    uint16_t glyphs[4] = {(uint16_t)' ', (uint16_t)' ', (uint16_t)' ', (uint16_t)' '};
+    unsigned glyph_count = 4U;
     char line[256];
     while (fgets(line, sizeof(line), f)) {
         char *key = strtok(line, "=");
@@ -223,8 +268,7 @@ static bool load_material(AssetRegistry *reg, int id, const char *filepath) {
             if (strcmp(key, "palette") == 0 &&
                 !parse_bounded_int(val, 0, ASSET_ID_MAX, &pal_id)) valid = false;
             else if (strcmp(key, "glyphs") == 0) {
-                strncpy(glyphs, val, 4);
-                glyphs[4] = '\0';
+                if (!parse_glyph_bands(val, glyphs, &glyph_count)) valid = false;
             }
         }
     }
@@ -232,7 +276,7 @@ static bool load_material(AssetRegistry *reg, int id, const char *filepath) {
     if (fclose(f) != 0) valid = false;
     if (!valid) return false;
 
-    asset_registry_set_material(reg, id, pal_id, glyphs);
+    asset_registry_set_material(reg, id, pal_id, glyphs, glyph_count);
 
     /* Derive the material name from the filepath basename, stripping the
      * ".txt" extension.  e.g. "assets/materials/1.txt" -> "1".
@@ -330,7 +374,9 @@ static bool load_named_material(AssetRegistry *reg, const char *filepath,
 
     bool valid = true;
     int pal_id = 0;
-    char glyphs[5] = "    ";
+    /* Four references, blank by default; the loader accepts both the canonical and the legacy form. */
+    uint16_t glyphs[4] = {(uint16_t)' ', (uint16_t)' ', (uint16_t)' ', (uint16_t)' '};
+    unsigned glyph_count = 4U;
     int explicit_id = 0;
     char line[256];
     while (fgets(line, sizeof(line), f)) {
@@ -341,8 +387,7 @@ static bool load_named_material(AssetRegistry *reg, const char *filepath,
             if (strcmp(key, "palette") == 0) {
                 if (!parse_bounded_int(val, 0, ASSET_ID_MAX, &pal_id)) valid = false;
             } else if (strcmp(key, "glyphs") == 0) {
-                strncpy(glyphs, val, 4);
-                glyphs[4] = '\0';
+                if (!parse_glyph_bands(val, glyphs, &glyph_count)) valid = false;
             } else if (strcmp(key, "id") == 0) {
                 if (!parse_bounded_int(val, 1, ASSET_ID_MAX, &explicit_id)) valid = false;
             }
@@ -368,7 +413,7 @@ static bool load_named_material(AssetRegistry *reg, const char *filepath,
         }
     }
 
-    asset_registry_set_material(reg, id, pal_id, glyphs);
+    asset_registry_set_material(reg, id, pal_id, glyphs, glyph_count);
     {
         size_t name_length = strlen(basename);
         if (name_length > 63U) name_length = 63U;
@@ -607,11 +652,13 @@ static bool load_sprite_file(SpriteAsset *out, const char *filepath) {
                     return false;
                 }
             }
-            /* Assign glyphs and material IDs */
+            /* Assign glyphs and material IDs. A byte above 0x7F is ambiguous in a text row (Latin-1 or the
+               start of a UTF-8 sequence), so the sprite is refused instead of being widened. */
             for (int c = 0; c < s.cols; c++) {
-                char glyph = ' ';
-                if (c < (int)strlen(p_buf[r])) glyph = p_buf[r][c];
-                s.pattern[r * s.cols + c].glyph = glyph;
+                unsigned char glyph = ' ';
+                if (c < (int)strlen(p_buf[r])) glyph = (unsigned char)p_buf[r][c];
+                if (glyph > 0x7FU) return false;
+                s.pattern[r * s.cols + c].glyph = (uint16_t)glyph;
                 s.pattern[r * s.cols + c].material_id = (uint16_t)mats[c];
             }
     }

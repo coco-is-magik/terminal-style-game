@@ -726,7 +726,7 @@ void raycast_render_height_legacy_impl(
             else if (ray.distance > 7.0) glyph_idx = 2;
             else if (ray.distance > 4.0) glyph_idx = 1;
 
-            uint8_t wall_glyph = mat->glyphs[glyph_idx];
+            uint16_t wall_glyph = mat->glyphs[glyph_idx];
 
             /* ---- Lighting for this wall tile ---- */
             LightLevel light_level = light_level_white();
@@ -744,7 +744,7 @@ void raycast_render_height_legacy_impl(
 
             /* ---- Draw each pixel of the wall slice ---- */
             for (int y = draw_start; y <= draw_end; y++) {
-                uint8_t glyph = wall_glyph;
+                uint16_t glyph = wall_glyph;
                 SDL_Color fg = wall_color;
                 SDL_Color bg = {0, 0, 0, 255};
 
@@ -779,7 +779,7 @@ void raycast_render_height_legacy_impl(
             map_x = surfaces_valid ? (int)floor(curX) : (int)curX;
             map_y = surfaces_valid ? (int)floor(curY) : (int)curY;
             bool in_bounds = map_in_bounds(map, map_x, map_y);
-            uint8_t glyph = ' ';
+            uint16_t glyph = ' ';
             SDL_Color fg = {255, 255, 255, 255};
             SDL_Color bg = {50, 50, 50, 255};   /* Grey ceiling */
 
@@ -850,7 +850,7 @@ void raycast_render_height_legacy_impl(
             map_x = surfaces_valid ? (int)floor(curX) : (int)curX;
             map_y = surfaces_valid ? (int)floor(curY) : (int)curY;
             bool in_bounds = map_in_bounds(map, map_x, map_y);
-            uint8_t glyph = ' ';
+            uint16_t glyph = ' ';
             SDL_Color fg = {255, 255, 255, 255};
             SDL_Color bg = {30, 30, 30, 255};   /* Darker floor */
 

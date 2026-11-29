@@ -587,6 +587,18 @@ clipboard, and representative CJK IME acceptance pass.
 **Status:** Committed v1 outcome; **unblocked 2026-11-25** by the V1-5 exit gate (it was written as "blocked on
 V1-5").
 
+**Q1 plan written 2026-11-28** — [`V1_7_GLYPH_ART_Q1_PLAN_2026-11-28.md`](V1_7_GLYPH_ART_Q1_PLAN_2026-11-28.md) —
+with **I0 and I1 landed**. I0 is `src/glyph_ref.{c,h}`, the one codec for a cell reference (canonical `U+XXXX`,
+three explicit legacy parsers, no guessing). I1 makes a material's four distance bands cell references: the loader
+reads both forms, the writer emits canonical, and `raycast.c`'s byte intermediates are gone — they would have
+truncated `U+3042` to `0x42` silently, since this build has no `-Wconversion`. No scene version bump was needed:
+scenes carry material *ids*, not glyph bytes. `make test` is **99 runners / 1,120 cases / 0 failures**.
+**Next: the sprite half of I2, then I3.** Decal files now carry references end to end (`glyph_encoding=refs`, rows
+as `U+XXXX` tokens, ASCII files unchanged byte for byte) and the parity check compares a reference material's frame
+against an ASCII one's, cell by cell. Sprites still write and read byte rows only, so a sprite with a non-ASCII cell
+is refused rather than corrupted — two edits remain, mirroring the decal path. Then I3: `fill_glyph`/`border_glyph`
+in `.tui`, which are decimal bytes today. `make test` is **99 runners / 1,122 cases / 0 failures**.
+
 **Purpose:** Make broad glyphs and project/custom fonts first-class in materials, decals,
 sprites, borders, fills, particles, and other exact-cell art.
 

@@ -2,6 +2,7 @@
 set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+. "$root/tools/display-acceptance/private-display.sh"
 output=${DISPLAY_ACCEPTANCE_OUTPUT:-$root/build/display-acceptance/linux-x11}
 duration=${DISPLAY_ACCEPTANCE_DURATION:-12}
 log="$output/application.log"
@@ -10,12 +11,15 @@ screenshot="$output/presentation.png"
 
 mkdir -p "$output"
 rm -f "$log" "$host_log" "$screenshot"
-test -n "${DISPLAY:-}" || { echo 'FAIL-MISSING-TOOL: DISPLAY is unset'; exit 2; }
-command -v xdpyinfo >/dev/null 2>&1 || { echo 'FAIL-MISSING-TOOL: xdpyinfo'; exit 2; }
+# The display is this check's own (see private-display.sh): the ambient DISPLAY is never used, so nothing
+# here can appear on, capture, or be disturbed by the desktop the person at the machine is using.
+tsg_private_display_start || exit 3
+trap tsg_private_display_stop EXIT HUP INT TERM
 command -v import >/dev/null 2>&1 || { echo 'FAIL-MISSING-TOOL: ImageMagick import'; exit 2; }
 
 {
     printf 'session_type=x11\n'
+    printf 'display_scope=private\n'
     printf 'session_context=local-non-remote\n'
     printf 'display=%s\n' "$DISPLAY"
     printf 'keyboard_device=Virtual core keyboard\n'
@@ -37,7 +41,7 @@ cleanup() {
         wait "$app_pid" 2>/dev/null || true
     fi
 }
-trap cleanup HUP INT TERM EXIT
+trap 'cleanup; tsg_private_display_stop' HUP INT TERM EXIT
 
 if ! PYTHONDONTWRITEBYTECODE=1 tools/display-acceptance/x11_drive.py "$screenshot" >>"$host_log" 2>&1; then
     echo "FAIL-TOOL: native X11 driver failed; details=$host_log"
@@ -45,7 +49,8 @@ if ! PYTHONDONTWRITEBYTECODE=1 tools/display-acceptance/x11_drive.py "$screensho
 fi
 status=0
 wait "$app_pid" || status=$?
-trap - HUP INT TERM EXIT
+# The trap stays installed: it is the single owner of both the application and the private display, so
+# every exit path below — pass or fail — cleans up. Clearing it here is what left servers running.
 test "$status" -eq 0 || {
     cat "$log"
     echo "FAIL-PRODUCT: native X11 display acceptance status=$status"
@@ -58,4 +63,4 @@ grep -F '"display_acceptance":"pass"' "$log" >/dev/null || {
     exit 1
 }
 cat "$log"
-echo "PASS: native X11 display/input acceptance; evidence=$output"
+echo "PASS: native X11 display/input acceptance on a private display; evidence=$output"

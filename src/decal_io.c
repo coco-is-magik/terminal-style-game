@@ -16,12 +16,15 @@
 #include "decal_io.h"
 #include "checked_size.h"
 #include "number_parse.h"
+#include "pattern_row.h"
 
 #include <errno.h>
 #include <limits.h>
+#include <stdbool.h>
 #include <stdio.h>   /* FILE, fopen, fclose, fgets, fprintf, fputc, remove */
 #include <stdlib.h>
 #include <string.h>  /* strcmp, strncmp, strncpy, strlen, memset */
+
 
 /* ===================================================================
  *  Private helpers
@@ -97,11 +100,15 @@ Decal *decal_load_from_file(const char *path) {
      * m_buf[r] holds the comma-separated material IDs for row r.
      */
     char p_buf[DECAL_PATTERN_MAX_ROWS][DECAL_PATTERN_MAX_COLS + 1];
+    uint16_t row_cells[DECAL_PATTERN_MAX_COLS];
     char m_buf[DECAL_PATTERN_MAX_ROWS][DECAL_MATERIAL_ROW_MAX_BYTES + 1];
     memset(p_buf, 0, sizeof(p_buf));
     memset(m_buf, 0, sizeof(m_buf));
 
     int art_mode = 0;
+    /* Declared per file, never per row: a row cannot be classified by looking at it, because `U + 4 1` is valid
+       ASCII art as well as looking like references. */
+    bool glyph_refs = false;
 
     char line[DECAL_MATERIAL_ROW_MAX_BYTES + 32];
     while (fgets(line, sizeof(line), f)) {
@@ -151,6 +158,12 @@ Decal *decal_load_from_file(const char *path) {
             if (!number_parse_int(val, 0, ASSET_ID_MAX, &default_material)) goto fail;
         }
 
+        /* Which encoding this file's rows use. Absent means byte rows, which is what every earlier build wrote. */
+        else if (strcmp(key, "glyph_encoding") == 0) {
+            if (strcmp(val, "refs") == 0) glyph_refs = true;
+            else if (strcmp(val, "bytes") != 0) goto fail;
+        }
+
         /* Per-row pattern data: keys are "pattern_0", "pattern_1", ... */
         else if (strncmp(key, "pattern_", 8) == 0) {
             int r;
@@ -190,14 +203,19 @@ Decal *decal_load_from_file(const char *path) {
             while (len > 0 && (line[len - 1] == '\n' || line[len - 1] == '\r')) {
                 line[--len] = '\0';
             }
-            if (len < d->pattern_cols) {
+            if (!glyph_refs && len < d->pattern_cols) {
+                success = 0;
+                break;
+            }
+            if (!pattern_row_decode(line, (size_t)len, glyph_refs, row_cells,
+                                    (unsigned)d->pattern_cols)) {
                 success = 0;
                 break;
             }
             for (int c = 0; c < d->pattern_cols; c++) {
-                char g = line[c];
-                if (g == '\t') g = ' ';
-                d->pattern[r * d->pattern_cols + c].glyph       = (uint8_t)g;
+                /* Copied one at a time: PatternCell is not an array of references (its material field sits between
+                   two glyphs), so decoding straight into the struct would write across cell boundaries. */
+                d->pattern[r * d->pattern_cols + c].glyph = row_cells[c];
                 d->pattern[r * d->pattern_cols + c].material_id = (uint16_t)default_material;
             }
         }
@@ -232,10 +250,13 @@ Decal *decal_load_from_file(const char *path) {
                     if (*p == ',') p++;
                 }
             }
+            if (!pattern_row_decode(p_buf[r], strlen(p_buf[r]), glyph_refs, row_cells,
+                                    (unsigned)d->pattern_cols)) {
+                goto fail;
+            }
             for (int c = 0; c < d->pattern_cols; c++) {
-                char glyph = ' ';
-                if (c < (int)strlen(p_buf[r])) glyph = p_buf[r][c];
-                d->pattern[r * d->pattern_cols + c].glyph       = (uint8_t)glyph;
+                /* One at a time: the glyph field is not contiguous across cells. */
+                d->pattern[r * d->pattern_cols + c].glyph = row_cells[c];
                 d->pattern[r * d->pattern_cols + c].material_id = (uint16_t)mats[c];
             }
         }
@@ -277,14 +298,36 @@ int decal_save_to_file(const char *path, const Decal *decal) {
     fprintf(f, "default_material=1\n");
 
     if (decal->pattern && decal->pattern_cols > 0 && decal->pattern_rows > 0) {
-        /* Glyph rows */
-        for (int r = 0; r < decal->pattern_rows; r++) {
-            fprintf(f, "pattern_%d=", r);
-            for (int c = 0; c < decal->pattern_cols; c++) {
-                uint8_t glyph = decal->pattern[r * decal->pattern_cols + c].glyph;
-                fputc(glyph == 0U ? ' ' : (int)glyph, f);
+        /* One form per file, chosen from content: ASCII-only rows stay byte rows — byte-identical to what every
+           earlier build wrote, so no existing asset or fixture churns — and a file with any codepoint a byte
+           cannot carry declares `glyph_encoding=refs` and writes reference rows. */
+        uint16_t row_cells[DECAL_PATTERN_MAX_COLS];
+        char row_text[PATTERN_ROW_REFS_BYTES(DECAL_PATTERN_MAX_COLS)];
+        bool references = false;
+        int ok = 1;
+        for (int i = 0; i < decal->pattern_rows * decal->pattern_cols; i++) {
+            if (decal->pattern[i].glyph > 0x7FU) {
+                references = true;
+                break;
             }
-            fputc('\n', f);
+        }
+        if (references && fprintf(f, "glyph_encoding=refs\n") < 0) ok = 0;
+        /* Glyph rows */
+        for (int r = 0; r < decal->pattern_rows && ok; r++) {
+            for (int c = 0; c < decal->pattern_cols; c++) {
+                row_cells[c] = decal->pattern[r * decal->pattern_cols + c].glyph;
+            }
+            if (fprintf(f, "pattern_%d=", r) < 0 ||
+                !pattern_row_encode(row_cells, (unsigned)decal->pattern_cols, references, row_text,
+                                    sizeof(row_text)) ||
+                fputs(row_text, f) == EOF || fputc('\n', f) == EOF) {
+                ok = 0;
+            }
+        }
+        if (!ok) {
+            (void)fclose(f);
+            (void)remove(path);
+            return -1;
         }
         /* Material rows */
         for (int r = 0; r < decal->pattern_rows; r++) {

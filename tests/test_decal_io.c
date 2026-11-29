@@ -159,6 +159,48 @@ static void test_round_trip(void **state) {
     remove(TMP_PATH);
 }
 
+/* V1-7 I2: a pattern cell is a reference, so a decal whose art uses a codepoint no byte can carry must survive a
+   save and a load. It does so through the file-level `glyph_encoding=refs` declaration — and an ASCII-only decal
+   must still write byte rows, because every existing asset and fixture depends on those bytes. */
+static void test_reference_cells_round_trip_and_ascii_stays_byte_rows(void **state) {
+    Decal *orig = make_test_decal();
+    Decal *back;
+    FILE *file;
+    char content[4096];
+    size_t read_bytes;
+    (void)state;
+
+    assert_non_null(orig);
+    /* An ASCII-only decal keeps the historical encoding: no declaration, one byte per cell. */
+    assert_int_equal(decal_save_to_file(TMP_PATH, orig), 0);
+    file = fopen(TMP_PATH, "rb");
+    assert_non_null(file);
+    read_bytes = fread(content, 1U, sizeof(content) - 1U, file);
+    content[read_bytes] = '\0';
+    assert_int_equal(fclose(file), 0);
+    assert_null(strstr(content, "glyph_encoding"));
+
+    /* Now one cell a byte cannot carry. */
+    orig->pattern[0].glyph = 0x3042U;
+    assert_int_equal(decal_save_to_file(TMP_PATH, orig), 0);
+    file = fopen(TMP_PATH, "rb");
+    assert_non_null(file);
+    read_bytes = fread(content, 1U, sizeof(content) - 1U, file);
+    content[read_bytes] = '\0';
+    assert_int_equal(fclose(file), 0);
+    assert_non_null(strstr(content, "glyph_encoding=refs"));
+    assert_non_null(strstr(content, "U+3042"));
+
+    back = decal_load_from_file(TMP_PATH);
+    assert_non_null(back);
+    assert_int_equal(back->pattern[0].glyph, 0x3042U);
+    assert_int_equal(back->pattern[1].glyph, orig->pattern[1].glyph);
+    assert_int_equal(back->pattern[0].material_id, orig->pattern[0].material_id);
+
+    decal_free(orig);
+    decal_free(back);
+}
+
 static void test_round_trip_uint16_material_id(void **state) {
     Decal *orig = make_test_decal();
     Decal *back;
@@ -601,6 +643,7 @@ static void test_engine_compatibility(void **state) {
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_round_trip),
+        cmocka_unit_test(test_reference_cells_round_trip_and_ascii_stays_byte_rows),
         cmocka_unit_test(test_round_trip_uint16_material_id),
         cmocka_unit_test(test_save_format_keys),
         cmocka_unit_test(test_save_pattern_content),

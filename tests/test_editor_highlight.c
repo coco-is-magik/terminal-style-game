@@ -680,7 +680,7 @@ static void test_horizontal_highlight_composes_over_authored_material(void **sta
     asset_registry_set_palette(
         &assets, 1, (SDL_Color){120, 80, 40, 255},
         (SDL_Color){100, 60, 30, 255}, (SDL_Color){80, 40, 20, 255});
-    asset_registry_set_material(&assets, 1, 1, "ffff");
+    asset_registry_set_material_ascii(&assets, 1, 1, "ffff");
     assert_true(snprintf(assets.material_names[1],
                          sizeof(assets.material_names[1]), "1") > 0);
     for (size_t i = 0U; i < 81U; i++) {
