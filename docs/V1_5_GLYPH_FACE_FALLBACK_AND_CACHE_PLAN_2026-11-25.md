@@ -254,15 +254,15 @@ naming convention, and no set is written. **Bit order is the risk**: Unifont hex
 cells are LSB-first, so bits reverse within each byte. The review verified this against `U+0045`; the
 test pins it.
 
-**Verification.** ~~`unscii-8.hex` converts to 3,191 glyphs~~ — **amended 2026-11-28**: the file as
-published does not convert, and 3,191 was never reachable. One of its 3,191 lines (U+0000) is written as
-an 8×16 glyph, so the strict 16-digit rule refuses the file at line 1; 351 further lines are above
-U+FFFF, so `GLYPH_SET_MAX_CODEPOINT` refuses at U+1D300. Filtered to the BMP with that blank line
-normalised, it converts to **2,840 glyphs / 45,488 bytes**, digest `a04f622c…`, reproducible across runs;
-the converted `A` is upright and U+3042 falls to the sentinel. `make font-determinism` is usable for a
-face installed from `.hex`; a malformed line is refused with its line number and nothing is written.
-The measurements and the consequence for I2's exit evidence are in
-[`reviews/2026-11-28-post-pull-verification-and-hex-gap.md`](reviews/2026-11-28-post-pull-verification-and-hex-gap.md).
+**Verification.** ~~`unscii-8.hex` converts to 3,191 glyphs~~ — **amended 2026-11-28**: 3,191 was never
+reachable (351 of its glyphs are above U+FFFF, and a 16-bit cell cannot address them), and the file as
+published also carried one 8×16 line. Both are now handled where they belong: extra rows that are all
+zero are accepted (`font_hex`), and `font_hex_parse_bmp_only` / `fontconv --skip-above-bmp` drop the
+above-BMP glyphs **and report the count**. Measured on the published file, unedited:
+**2,840 glyphs / 45,488 bytes / `dropped 351`**, two runs byte-identical, digest `0eaae021…`, `A`
+upright, U+3042 falling to the sentinel. The glyph payload matches an independently hand-filtered
+conversion byte for byte (`cmp -i 48`), differing only in the provenance header. The measurements are
+in [`reviews/2026-11-28-post-pull-verification-and-hex-gap.md`](reviews/2026-11-28-post-pull-verification-and-hex-gap.md).
 
 **Rollback.** Remove the flag and the two files; the TTF path is untouched.
 

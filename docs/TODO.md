@@ -332,15 +332,17 @@ bits), and layers — each already owning its own `UiCanvas` and rasterising to 
 extension point if more than one face is ever needed at once.
 
 **Post-pull position (2026-11-28).** After fast-forwarding to `ed6388c`, this machine re-ran the whole
-gate from a cold tree: `make standards` 10/10, `make` clean under `-Werror`, `make test` **98 runners /
-98 suites / 0 failures**, `make matrix` **7/7**, and the real Misaki archive still converts to 7,171
-glyphs with digest `5e85b3e4…` — byte-identical to the pre-pull figure, so the converter and the set
-format survived the five commits intact. Two measurements amend the record above rather than the code:
-the published `unscii-8.hex` **cannot be converted as shipped** (one 8×16 line for U+0000, and 351 glyphs
-above U+FFFF), so its reachable maximum is **2,840 glyphs / 45,488 bytes**, not the 3,191 / 51,104 the
-I5 arithmetic assumed; and `make text-acceptance-linux` is **not hermetic** — on a live desktop it pastes
-the host clipboard and reports `FAIL-PRODUCT`, under a bare `Xvfb` the driver never finds the window and
-reports `FAIL-TOOL`. Both are in
+gate from a cold tree: `make standards` 8/8, `make` clean under `-Werror`, `make test` **98 runners /
+1,110 cases / 0 failures**, `make matrix` **7/7**, `make leak` (`memcheck-clean`, 0 errors), and the real
+Misaki archive still converts to 7,171 glyphs with digest `5e85b3e4…` — byte-identical to the pre-pull
+figure, so the converter and the set format survived the five commits intact. The published
+`unscii-8.hex` now converts **unedited**: 2,840 glyphs / 45,488 bytes with `dropped 351`, because
+`font_hex` accepts blank 8×16 padding and `fontconv --skip-above-bmp` drops what a 16-bit cell cannot
+address while reporting the count. Still open, and now measured rather than assumed: `make
+text-acceptance-linux` cannot run hermetically on this host (live desktop pastes the host clipboard;
+`Xvfb` hides the window), and installing a real 7,171-glyph face costs the worst stability frame its
+deadline (spare `+1.8/+5.7 ms` without it, `−2.4/−6.0 ms` with it, four runs) — the agreed measuring
+host has to decide whether that is a budget failure. All of it is in
 [`reviews/2026-11-28-post-pull-verification-and-hex-gap.md`](reviews/2026-11-28-post-pull-verification-and-hex-gap.md).
 
 An earlier note here said "124 call sites across 20 files"; that was a search result, not a

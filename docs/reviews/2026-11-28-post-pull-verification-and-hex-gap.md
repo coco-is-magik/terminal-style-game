@@ -72,7 +72,49 @@ evidence stands on the 98-suite run (`test_text_utf8`, `test_text_edit`, `test_t
 reach the field**, and Backspace did delete a character, which is the plumbing the harness exists to
 prove.
 
-## What this does not change
+## Resolution — both findings closed the same day
+
+**Finding 1 is fixed in code and re-measured on the published file.** Two changes, both in the path
+that owns them rather than in a shell pipeline:
+
+- `font_hex` now classifies what follows the eight rows a cell holds: more rows than a cell is
+  `LINE_WIDTH` (it used to be reported as trailing-junk `LINE_SYNTAX`, which sent the reader looking
+  for a stray character), and extra rows that are **all zero** are accepted, because blank rows carry
+  no pixels and cannot change what is drawn. That is exactly unscii's U+0000.
+- `font_hex_parse_bmp_only` plus `fontconv --skip-above-bmp` drop codepoints a 16-bit cell cannot
+  address **and report how many**. Refusing remains the default; the drop is a caller's explicit,
+  counted decision.
+
+Measured on `unscii-8.hex` as published, unedited, with `--hex --skip-above-bmp`:
+**2,840 glyphs, 45,488 bytes, `dropped 351`**, two runs byte-identical, `--check-set` rendering `A`
+upright. Its set digest is `0eaae021c214cc80fed71be8423decdf75a3886816479efb9c980c441c8cf5be` — and it
+differs from the hand-filtered run's `a04f622c…` only in the 48-byte header, which carries the source
+file's provenance digest; `cmp -i 48` shows the glyph payloads **byte-identical**. Two independent
+routes — an awk pre-filter and the tool's own policy — therefore agree on every glyph.
+
+**Finding 2 stands, and it is not a code problem.** The X11 text gate remains unrunnable here for the
+two environmental reasons already recorded. Both host-doable acceptance items (a foreign clipboard
+owner, typing into the editor's fields) would be *unverified code* on this machine, so they are left
+undone rather than written blind.
+
+## New measurement — a CJK face does not arrive free
+
+Installing the real face as V1-5's multilingual item asks (`assets/fonts.tsgfont`, the 7,171-glyph
+Misaki set) changes two things on this host, both measured twice:
+
+| Workload | Without a face | With the 7,171-glyph face |
+|---|---|---|
+| `make benchmark` (`--benchmark-raycast 5`) | worst 1.57 ms, `ideal` | worst 1.39 ms, `ideal` |
+| `make stability` (`--stability-test 30`) | min spare **+1.84 / +5.71 ms** | min spare **−2.38 / −5.98 ms** |
+| framebuffer checksum | 243293914 | 2542646534 |
+
+The throughput workload is unmoved; the **worst frame** of the stability run goes from keeping 2–6 ms
+of spare to overrunning the deadline by 2–6 ms, consistently in four runs. The checksum change is
+expected — the face covers ASCII, so ASCII is now drawn from Misaki's own bitmaps rather than
+`font8x8_basic`, which is I2's rule working. Whether the overrun is a budget failure or this host
+(NFS workspace, live desktop) is the question the agreed measuring host exists to answer; it should
+not be recorded as passing on this evidence.
+
 
 Nothing in the code was found incorrect. Every refusal observed was a documented rule firing on input
 that violated it; every green gate covers the work that landed. The two findings are about *reach*:
