@@ -54,6 +54,9 @@ static void usage(FILE *out) {
             "  --file          which of a multi-file face to convert (default: the first)\n"
             "  --hex           read the chosen file as a Unifont-style hexdump rather than\n"
             "                  rasterising it: needs no FreeType, and --size/--fit do not apply\n"
+            "  --skip-above-bmp  with --hex: drop glyphs above U+FFFF instead of refusing the\n"
+            "                  file, and report how many were dropped — a 16-bit cell cannot\n"
+            "                  address them\n"
             "  --size          decode at this pixel size (default 8). A font is converted from\n"
             "                  its own 8x8 strike when it has one; --size 16 --fit scale is how a\n"
             "                  16x16 source reaches the cell.\n"
@@ -350,14 +353,16 @@ static int read_text_file(const char *path, char *buffer, size_t capacity, size_
    to be converted. Same exit codes as convert_face: 0 converted, 1 the file was refused, 2 the
    request or the output was wrong. */
 static int convert_face_hex(const FontManifestFace *face, const char *fonts_dir,
-                            const char *file_name, const char *out_path) {
+                            const char *file_name, bool skip_above_bmp, const char *out_path) {
     char path[FONTCONV_PATH_MAX];
     GlyphSetEntry *entries = NULL;
     char *text = NULL;
     FontHexError hex_error;
+    FontHexResult parsed;
     uint8_t provenance[SHA256_DIGEST_SIZE];
     size_t text_size = 0U;
     size_t entry_count = 0U;
+    size_t dropped = 0U;
     int prepared;
     int exit_code = 2;
 
@@ -374,8 +379,14 @@ static int convert_face_hex(const FontManifestFace *face, const char *fonts_dir,
         exit_code = 1;
         goto done;
     }
-    if (font_hex_parse(text, text_size, entries, GLYPH_SET_MAX_GLYPHS, &entry_count, &hex_error) !=
-        FONT_HEX_OK) {
+    if (skip_above_bmp) {
+        parsed = font_hex_parse_bmp_only(text, text_size, entries, GLYPH_SET_MAX_GLYPHS,
+                                         &entry_count, &dropped, &hex_error);
+    } else {
+        parsed = font_hex_parse(text, text_size, entries, GLYPH_SET_MAX_GLYPHS, &entry_count,
+                                &hex_error);
+    }
+    if (parsed != FONT_HEX_OK) {
         fprintf(stderr, "fontconv: %s is not a valid hexdump: %s", path,
                 font_hex_result_name(hex_error.result));
         if (hex_error.line > 0U) fprintf(stderr, " at line %zu", hex_error.line);
@@ -386,6 +397,10 @@ static int convert_face_hex(const FontManifestFace *face, const char *fonts_dir,
     }
 
     provenance_digest(face, provenance);
+    if (skip_above_bmp) {
+        printf("dropped  %u glyphs above U+FFFF (a 16-bit cell cannot address them)\n",
+               (unsigned)dropped);
+    }
     {
         size_t encoded = glyph_set_encoded_size((unsigned)entry_count);
         uint8_t *bytes = encoded > 0U ? malloc(encoded) : NULL;
@@ -822,6 +837,7 @@ int main(int argc, char **argv) {
     unsigned pixel_size = FONT_FIT_CELL_SIZE;
     bool list_fonts = false;
     bool hex_mode = false;
+    bool skip_above_bmp = false;
     const char *check_set_path = NULL;
     const char *render_text = NULL;
     char derived_dir[FONTCONV_PATH_MAX];
@@ -848,6 +864,8 @@ int main(int argc, char **argv) {
             file_name = argv[++argument];
         } else if (strcmp(argv[argument], "--hex") == 0) {
             hex_mode = true;
+        } else if (strcmp(argv[argument], "--skip-above-bmp") == 0) {
+            skip_above_bmp = true;
         } else if (strcmp(argv[argument], "--fit") == 0 && argument + 1 < argc) {
             fit_name = argv[++argument];
         } else if (strcmp(argv[argument], "--size") == 0 && argument + 1 < argc) {
@@ -967,7 +985,13 @@ int main(int argc, char **argv) {
         }
         if (hex_mode) {
             printf("face     %s — %s (hexdump)\n", face->id, face->name);
-            return convert_face_hex(face, fonts_dir, file_name, out_path);
+            return convert_face_hex(face, fonts_dir, file_name, skip_above_bmp, out_path);
+        }
+        if (skip_above_bmp) {
+            /* The flag is about a hexdump's codepoints, not about rasterising: saying so is cheaper
+               than letting it look as though it applied and did nothing. */
+            fprintf(stderr, "fontconv: --skip-above-bmp applies to --hex conversion only\n");
+            return 2;
         }
 #if FONTCONV_HAVE_FREETYPE
         printf("face     %s — %s\n", face->id, face->name);

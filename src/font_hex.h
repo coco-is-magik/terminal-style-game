@@ -14,6 +14,12 @@
  *
  * Strict by design, and it names the line when it refuses. A hexdump is authored data: a truncated
  * row or a stray character is a defect in the font, not something to skip past.
+ *
+ * Two refusals are narrower than they look. A line carrying **more rows than a cell holds** is a width
+ * refusal rather than a syntax one, because that is the cause a reader has to fix; and a line whose
+ * extra rows are *all zero* is accepted, because blank rows carry no pixels and so cannot change what
+ * is drawn. unscii-8.hex writes exactly one glyph that way — its U+0000 blank, in 8x16 form — and it
+ * was the single line that made the whole published face unconvertible.
  */
 
 #ifndef FONT_HEX_H
@@ -72,6 +78,20 @@ typedef struct {
  */
 FontHexResult font_hex_parse(const char *text, size_t text_size, GlyphSetEntry *entries,
                              size_t capacity, size_t *out_count, FontHexError *out_error);
+
+/**
+ * The same reader, for a caller that has decided to convert only what a 16-bit cell can address.
+ *
+ * Codepoints above GLYPH_SET_MAX_CODEPOINT are dropped instead of refused, and `*out_dropped` counts
+ * them so the caller can say how many drawings it discarded. This exists because the decision to
+ * discard is the *converter's*, not the format's: a face such as unscii-8 carries 351 glyphs above
+ * U+FFFF, and the only alternatives are an explicit, counted drop or a face that cannot be converted
+ * at all. Everything else — syntax, width, duplicates, capacity — behaves exactly as above, so a
+ * malformed line still stops the run rather than being quietly skipped with the wide glyphs.
+ */
+FontHexResult font_hex_parse_bmp_only(const char *text, size_t text_size, GlyphSetEntry *entries,
+                                      size_t capacity, size_t *out_count, size_t *out_dropped,
+                                      FontHexError *out_error);
 
 /* Stable short name for a result, for tool output and test failure messages. */
 const char *font_hex_result_name(FontHexResult result);

@@ -162,6 +162,95 @@ static void test_capacity_and_arguments(void **state) {
     assert_int_equal(count, 0U);
 }
 
+static FontHexResult parse_bmp(const char *text, GlyphSetEntry *entries, size_t capacity,
+                               size_t *out_count, size_t *out_dropped, FontHexError *out_error) {
+    return font_hex_parse_bmp_only(text, strlen(text), entries, capacity, out_count, out_dropped,
+                                   out_error);
+}
+
+/* unscii-8.hex line 1, verbatim: U+0000 written in 8x16 form. The extra eight rows are blank, so the
+   cell the reader produces is the blank it has to be — and the rest of the file is readable. */
+static void test_blank_eight_by_sixteen_line_is_accepted(void **state) {
+    static const uint8_t blank[GLYPH_SET_CELL_SIZE] = {0};
+    GlyphSetEntry entries[MAX_ENTRIES];
+    FontHexError error;
+    size_t count = 0U;
+
+    (void)state;
+    assert_int_equal(parse("00000:00000000000000000000000000000000\n0041:183C66667E666600\n",
+                           entries, MAX_ENTRIES, &count, &error), FONT_HEX_OK);
+    assert_int_equal(count, 2U);
+    assert_int_equal(entries[0].codepoint, 0x0000U);
+    assert_memory_equal(entries[0].rows, blank, GLYPH_SET_CELL_SIZE);
+    assert_int_equal(entries[1].codepoint, 0x0041U);
+}
+
+/* An 8x16 line that carries ink is a width problem, and must say so: reporting it as trailing junk
+   sends the reader looking for a stray character that is not there. */
+static void test_inked_eight_by_sixteen_line_is_a_width_refusal(void **state) {
+    GlyphSetEntry entries[MAX_ENTRIES];
+    FontHexError error;
+    size_t count = 99U;
+
+    (void)state;
+    assert_int_equal(parse("0000:0000000000000000FFFFFFFFFFFFFFFF\n", entries, MAX_ENTRIES, &count,
+                           &error), FONT_HEX_LINE_WIDTH);
+    assert_int_equal(error.line, 1U);
+    assert_int_equal(error.codepoint, 0x0000UL);
+    assert_int_equal(count, 0U);
+
+    /* Partially blank extra rows are still ink as far as a cell is concerned. */
+    assert_int_equal(parse("0000:00000000000000000000000000000001\n", entries, MAX_ENTRIES, &count,
+                           &error), FONT_HEX_LINE_WIDTH);
+    /* Twelve rows is neither a cell nor a cell plus a blank second half. */
+    assert_int_equal(parse("0000:000000000000000000000000\n", entries, MAX_ENTRIES, &count, &error),
+                     FONT_HEX_LINE_WIDTH);
+    /* Junk after a full cell stays a syntax refusal: the width was right, the characters were not. */
+    assert_int_equal(parse("0041:183C66667E666600zz\n", entries, MAX_ENTRIES, &count, &error),
+                     FONT_HEX_LINE_SYNTAX);
+}
+
+/* The counted drop is what makes unscii-8 convertible: 351 of its glyphs sit above U+FFFF, and the
+   caller has to be able to say how many drawings it discarded. */
+static void test_bmp_only_drops_above_bmp_and_counts(void **state) {
+    GlyphSetEntry entries[MAX_ENTRIES];
+    FontHexError error;
+    size_t count = 99U;
+    size_t dropped = 99U;
+
+    (void)state;
+    assert_int_equal(parse_bmp("0041:183C66667E666600\n1D300:0000000000000000\n"
+                               "1F600:183C66667E666600\n",
+                               entries, MAX_ENTRIES, &count, &dropped, &error), FONT_HEX_OK);
+    assert_int_equal(count, 1U);
+    assert_int_equal(dropped, 2U);
+    assert_int_equal(entries[0].codepoint, 0x0041U);
+}
+
+/* Dropping wide glyphs must not become a licence to drop everything else. */
+static void test_bmp_only_still_refuses_malformed_input(void **state) {
+    GlyphSetEntry entries[MAX_ENTRIES];
+    FontHexError error;
+    size_t count = 99U;
+    size_t dropped = 99U;
+
+    (void)state;
+    assert_int_equal(parse_bmp("1D300:0000000000000000\n0041:183C\n", entries, MAX_ENTRIES, &count,
+                               &dropped, &error), FONT_HEX_LINE_WIDTH);
+    assert_int_equal(error.line, 2U);
+    assert_int_equal(dropped, 0U);
+    assert_int_equal(count, 0U);
+
+    assert_int_equal(parse_bmp("0041:183C66667E666600\n0041:0000000000000000\n", entries,
+                               MAX_ENTRIES, &count, &dropped, &error),
+                     FONT_HEX_DUPLICATE_CODEPOINT);
+
+    /* A file that is nothing but wide glyphs leaves nothing to convert, which is EMPTY, not OK. */
+    assert_int_equal(parse_bmp("1D300:0000000000000000\n", entries, MAX_ENTRIES, &count, &dropped,
+                               &error), FONT_HEX_EMPTY);
+    assert_int_equal(count, 0U);
+}
+
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_documented_glyphs_parse_with_bit_reversal),
@@ -171,6 +260,10 @@ int main(void) {
         cmocka_unit_test(test_malformed_lines_name_the_line),
         cmocka_unit_test(test_over_ceiling_codepoint_is_refused),
         cmocka_unit_test(test_capacity_and_arguments),
+        cmocka_unit_test(test_blank_eight_by_sixteen_line_is_accepted),
+        cmocka_unit_test(test_inked_eight_by_sixteen_line_is_a_width_refusal),
+        cmocka_unit_test(test_bmp_only_drops_above_bmp_and_counts),
+        cmocka_unit_test(test_bmp_only_still_refuses_malformed_input),
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
 }

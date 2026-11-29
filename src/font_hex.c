@@ -47,14 +47,53 @@ static int compare_by_codepoint(const void *left, const void *right) {
     return 0;
 }
 
+/* What follows the eight rows a cell can hold. A hexdump is authored data, so anything unexpected is
+   refused — but with the reason that points at the cause: more rows than an 8x8 cell is a *width*
+   problem, a stray character is a syntax problem. One file in the wild (unscii-8.hex) writes its
+   single blank U+0000 glyph in 8x16 form. Those extra rows carry no pixels, so accepting them cannot
+   change what is drawn, while refusing them makes a published face unconvertible over a blank; extra
+   rows that *do* carry pixels are refused, because an 8x8 cell cannot represent them. */
+static FontHexResult classify_tail(const char *text, size_t cursor, size_t line_end) {
+    size_t remaining = line_end - cursor;
+    size_t index;
+    bool all_zero = true;
+
+    for (index = 0U; index < remaining; index++) {
+        int value = hex_value(text[cursor + index]);
+        if (value < 0) return FONT_HEX_LINE_SYNTAX;
+        if (value != 0) all_zero = false;
+    }
+    if (remaining == 0U) return FONT_HEX_OK;
+    if (remaining == (size_t)FONT_HEX_CELL_HEX_DIGITS && all_zero) return FONT_HEX_OK;
+    return FONT_HEX_LINE_WIDTH;
+}
+
+static FontHexResult parse_impl(const char *text, size_t text_size, GlyphSetEntry *entries,
+                               size_t capacity, bool drop_above_bmp, size_t *out_dropped,
+                               size_t *out_count, FontHexError *out_error);
+
 FontHexResult font_hex_parse(const char *text, size_t text_size, GlyphSetEntry *entries,
                              size_t capacity, size_t *out_count, FontHexError *out_error) {
+    return parse_impl(text, text_size, entries, capacity, false, NULL, out_count, out_error);
+}
+
+FontHexResult font_hex_parse_bmp_only(const char *text, size_t text_size, GlyphSetEntry *entries,
+                                     size_t capacity, size_t *out_count, size_t *out_dropped,
+                                     FontHexError *out_error) {
+    return parse_impl(text, text_size, entries, capacity, true, out_dropped, out_count, out_error);
+}
+
+static FontHexResult parse_impl(const char *text, size_t text_size, GlyphSetEntry *entries,
+                               size_t capacity, bool drop_above_bmp, size_t *out_dropped,
+                               size_t *out_count, FontHexError *out_error) {
     size_t offset = 0U;
     size_t line_number = 0U;
     size_t count = 0U;
+    size_t dropped = 0U;
     size_t i;
 
     if (out_count) *out_count = 0U;
+    if (out_dropped) *out_dropped = 0U;
     /* The size bound is a caller error rather than a font defect: a reader told to parse more text
        than the format could possibly address is being misused. */
     if (!text || !entries || !out_count || capacity == 0U ||
@@ -69,6 +108,7 @@ FontHexResult font_hex_parse(const char *text, size_t text_size, GlyphSetEntry *
         size_t digits = 0U;
         unsigned long codepoint = 0UL;
         bool saw_digit = false;
+        FontHexResult tail;
         uint8_t rows[GLYPH_SET_CELL_SIZE];
         unsigned row;
 
@@ -113,12 +153,18 @@ FontHexResult font_hex_parse(const char *text, size_t text_size, GlyphSetEntry *
             rows[row] = reverse_bits((uint8_t)((high << 4) | low));
             cursor += 2U;
         }
-        if (cursor != line_end) { /* trailing junk after the cell */
-            return refuse(out_error, FONT_HEX_LINE_SYNTAX, line_number, codepoint);
-        }
+        tail = classify_tail(text, cursor, line_end);
+        if (tail != FONT_HEX_OK) return refuse(out_error, tail, line_number, codepoint);
 
         if (codepoint > (unsigned long)GLYPH_SET_MAX_CODEPOINT) {
-            return refuse(out_error, FONT_HEX_CODEPOINT_RANGE, line_number, codepoint);
+            /* A 16-bit cell cannot address this codepoint. Refusing is the default because silently
+               dropping a drawing is the failure mode the format exists to prevent; dropping it is
+               available only when the caller asked for it, and only with a count it can report. */
+            if (!drop_above_bmp) {
+                return refuse(out_error, FONT_HEX_CODEPOINT_RANGE, line_number, codepoint);
+            }
+            dropped++;
+            continue;
         }
         if (count >= capacity) {
             return refuse(out_error, FONT_HEX_TOO_MANY, line_number, codepoint);
@@ -142,6 +188,7 @@ FontHexResult font_hex_parse(const char *text, size_t text_size, GlyphSetEntry *
     }
 
     *out_count = count;
+    if (out_dropped) *out_dropped = dropped;
     return FONT_HEX_OK;
 }
 
