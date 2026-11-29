@@ -92,10 +92,22 @@ differs from the hand-filtered run's `a04f622c…` only in the 48-byte header, w
 file's provenance digest; `cmp -i 48` shows the glyph payloads **byte-identical**. Two independent
 routes — an awk pre-filter and the tool's own policy — therefore agree on every glyph.
 
-**Finding 2 stands, and it is not a code problem.** The X11 text gate remains unrunnable here for the
-two environmental reasons already recorded. Both host-doable acceptance items (a foreign clipboard
-owner, typing into the editor's fields) would be *unverified code* on this machine, so they are left
-undone rather than written blind.
+**Finding 2 — resolved for the clipboard, and the reason it was failing is now a documented cost.** The
+harness takes the X `CLIPBOARD` selection from the driver's own process (`x11_clipboard.py`), so the
+clipboard's content is part of the test instead of a property of the desktop. Two cases exist:
+`empty` offers zero bytes and `paste` offers `XY` from another process. Observed results on the desk
+this was written on — whose own clipboard held a file path — were `ac`/`clipboard:1` for `empty` and
+`aXYc`/`cursor:3`/`clipboard:0` for `paste`, i.e. the paste replaced the selected `b` and the read
+returned OK. Before ownership, that same desk produced `FAIL-PRODUCT` on the `empty` case.
+
+What is *not* resolved is the harness's footprint, and it deserves to be stated plainly because it was
+the reason the gate was being run repeatedly: **the run owns the machine's keyboard focus while it
+runs**. It calls `XSetInputFocus` and types through XTest, so keys typed during the run go to the test
+window, and a window manager that moves focus mid-run sends them elsewhere and yields a failure that
+says nothing about the product. It is deliberately outside `make test`, and it is not a gate to loop on
+a machine in use. Running it beside other work needs a private X server it can focus inside; a bare
+`Xvfb` was tried earlier and the application presented no window the driver could find, so that is a
+piece of work, not a flag.
 
 ## New measurement — a CJK face does not arrive free
 

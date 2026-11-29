@@ -124,7 +124,7 @@ this section exists to prevent. Groups B and C carry the marker.
 
 | Item | What it needs |
 |---|---|
-| A **foreign** clipboard owner, including a non-text clipboard | The driver can own the X `CLIPBOARD` selection itself (it is already an X11 client through ctypes) and answer `SelectionRequest` for `text/plain;charset=utf-8` and an image type. `xclip`/`xsel` are not installed, but a package is not required — the driver can be the foreign owner. **Still open:** the run above proves the *reader* is called natively (it answers EMPTY), not that a foreign owner's text arrives |
+| A **foreign** clipboard owner, including a non-text clipboard | **Text: done 2026-11-28** — `tools/display-acceptance/x11_clipboard.py` takes the X `CLIPBOARD` selection from the driver's own process and answers `TARGETS`/`UTF8_STRING`/`TEXT`/`STRING`, and `make text-acceptance-clipboard` asserts that a paste arriving from it lands in the field ("abc" with "b" selected, `Ctrl+V` → `aXYc`, `clipboard: 0` = OK). Taking the selection also made the *empty* case hermetic, because the same process can offer zero bytes instead of whatever the desktop held. **Still open:** a non-text/image clipboard (offering `image/png` and proving the application refuses it rather than pasting bytes). |
 | Make `text-acceptance-linux` reliable under load | It passed four times running on an idle machine and failed once in a batch of three while `cppcheck` saturated the CPU. The run now reports `text_events`, and the runner separates `FAIL-TOOL` (no keys arrived) from a product failure — but *why* heavy load loses keystrokes is still unexplained, and the gate should not be trusted on a busy machine until it is |
 
 ### B. Blocked on something installed, not on the machine

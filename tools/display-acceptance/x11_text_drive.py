@@ -19,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from x11_drive import X11Driver  # noqa: E402  (path is set up above)
+from x11_clipboard import ClipboardOwner  # noqa: E402
 
 
 class Typist:
@@ -78,6 +79,10 @@ def main() -> int:
         "text:abc key:Left key:Left+Shift_L key:v+Control_L key:BackSpace",
     )
     driver = X11Driver()
+    # Taking the selection is what makes the paste assertion hermetic: without it, Ctrl+V reads whatever
+    # the desktop's clipboard holds, and the run reports the host's state as a product result.
+    owner = None
+    clipboard_payload = os.environ.get("TEXT_CLIPBOARD")
     try:
         window = driver.find_window("ASCII FPS Prototype", time.monotonic() + 10.0)
         print(f"x11_text_window_id={hex(window)}", file=sys.stderr, flush=True)
@@ -87,6 +92,11 @@ def main() -> int:
         time.sleep(0.8)
 
         typist = Typist(driver)
+        if clipboard_payload is not None:
+            owner = ClipboardOwner(clipboard_payload)
+            owner.start()
+            print(f"x11_clipboard_owned={owner.window:#x} bytes={len(owner.payload)}",
+                  file=sys.stderr, flush=True)
         for token in script.split():
             if token.startswith("text:"):
                 typist.type_text(token[len("text:"):])
@@ -97,6 +107,8 @@ def main() -> int:
                 raise RuntimeError(f"unrecognised script token: {token!r}")
         time.sleep(0.6)
     finally:
+        if owner is not None:
+            owner.stop()
         driver.close()
     return 0
 
