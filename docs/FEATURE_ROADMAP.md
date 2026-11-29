@@ -487,7 +487,8 @@ direction with measured evidence.
 
 ## V1-5 — Glyph identity, raster service, cache, and mandatory SMC migration
 
-**Status:** **Active.** Unblocked 2026-11-06 by
+**Status:** **Closed 2026-11-25** — all six required outcomes are done and the exit gate passed (the paragraph
+under the table records it; two benchmark items stay open for environmental reasons). Unblocked 2026-11-06 by
 [`V1_4_FONT_DEPENDENCY_DECISION_2026-11-06.md`](V1_4_FONT_DEPENDENCY_DECISION_2026-11-06.md) (D1–D12);
 the first task named there — the converter, its determinism test and the font manifest — landed
 2026-11-06/07, and the cell-identity migration its decision record ordered landed 2026-11-22/24.
@@ -552,9 +553,13 @@ selection and cluster-aligned Backspace, with Left/Right meaning caret in a fiel
 refuses whole rather than half-applying, and commits as one undo step. IME compositions are shown in braces after the
 caret and never committed until SDL reports the commit, which replaces them atomically. Every refusal those paths produce is drawn with its reason and byte
 offset rather than only returned.
-The bidi clause was decided as a **typed refusal** for now (plan
-D-C), which is a recorded deviation from this outcome's wording, not a completed implementation. Open afterwards: the bidi subset D-C deferred (headless-testable, so it can be done here),
-and the acceptance items above — none of which, apart from Windows, is a hardware limit (see `PLATFORM_VERIFICATION_PROFILES.md`).
+The bidi clause landed 2026-11-28: `src/text_bidi.*` resolves paragraph direction and levels 0–2, applies rule
+L2, reorders each row inside `grid_print` (ASCII frames still byte-identical), and mirrors per L4 from a curated
+table a test checks against the vendored `Bidi_Mirrored` flag — so D-C's typed refusal is lifted, and the
+subset's documented gap is bracket *pairing* (N0), which no current content needs. The exit gate below is
+therefore open only on its acceptance half: the two host-doable items and the three **Must do** ones (a CJK IME,
+a real CJK face for the budgets, Windows), only the last of which is a hardware limit (see
+`PLATFORM_VERIFICATION_PROFILES.md`).
 
 **Purpose:** Make authored text and editor text boundaries genuinely Unicode-safe on both
 required platforms.
@@ -579,7 +584,8 @@ clipboard, and representative CJK IME acceptance pass.
 
 ## V1-7 — Unicode glyph-art formats and authoring tools
 
-**Status:** Committed v1 outcome; blocked on V1-5.
+**Status:** Committed v1 outcome; **unblocked 2026-11-25** by the V1-5 exit gate (it was written as "blocked on
+V1-5").
 
 **Purpose:** Make broad glyphs and project/custom fonts first-class in materials, decals,
 sprites, borders, fills, particles, and other exact-cell art.
