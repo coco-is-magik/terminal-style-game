@@ -6,6 +6,10 @@
  * are one run or two.
  */
 
+#include <stdarg.h>
+#include <stddef.h>
+#include <setjmp.h>
+
 #include <cmocka.h>
 
 #include "../src/text_bidi.h"

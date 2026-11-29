@@ -289,9 +289,33 @@ static void test_the_codepoint_ceiling_is_enforced_both_ways(void **state) {
                         "CODEPOINT_TOO_WIDE");
 }
 
+/* The three reserved bytes of every entry are part of the format ("13 3 reserved, zero"), and they
+   are what makes a set's digest comparable across runs and machines. Filling the caller's buffer with
+   a pattern first is the point: the writer must overwrite the reserved bytes, not leave whatever the
+   allocation happened to hold. A fresh malloc returns zeroed pages often enough that this defect
+   survived a digest comparison and was found by valgrind on the reader's fixture instead. */
+static void test_reserved_bytes_are_written_as_zero(void **state) {
+    GlyphSetEntry entries[3];
+    uint8_t buffer[256];
+    size_t length = 0U;
+    unsigned count = build_three(entries);
+    unsigned index;
+    (void)state;
+
+    memset(buffer, 0xA5, sizeof(buffer));
+    assert_true(glyph_set_write(entries, count, PROVENANCE, buffer, sizeof(buffer), &length));
+    for (index = 0U; index < count; index++) {
+        const uint8_t *entry = buffer + GLYPH_SET_HEADER_SIZE + (size_t)index * GLYPH_SET_ENTRY_SIZE;
+        assert_int_equal(entry[13], 0U);
+        assert_int_equal(entry[14], 0U);
+        assert_int_equal(entry[15], 0U);
+    }
+}
+
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_round_trip_preserves_entries_and_provenance),
+        cmocka_unit_test(test_reserved_bytes_are_written_as_zero),
         cmocka_unit_test(test_empty_set_is_valid_and_finds_nothing),
         cmocka_unit_test(test_writer_refuses_bad_arguments),
         cmocka_unit_test(test_structural_rejections_are_named),

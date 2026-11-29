@@ -5,6 +5,10 @@
  * paste is a status, too much to paste is a refusal, and nothing partial ever reaches the caller.
  */
 
+#include <stdarg.h>
+#include <stddef.h>
+#include <setjmp.h>
+
 #include <cmocka.h>
 
 #include "../src/platform_clipboard.h"

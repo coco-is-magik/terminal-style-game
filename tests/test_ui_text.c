@@ -6,6 +6,10 @@
  * refusal nobody can fix.
  */
 
+#include <stdarg.h>
+#include <stddef.h>
+#include <setjmp.h>
+
 #include <cmocka.h>
 
 #include "../src/ui_text.h"

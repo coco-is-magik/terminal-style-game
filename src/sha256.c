@@ -191,8 +191,13 @@ bool sha256_from_hex(const char *hex, uint8_t out_digest[SHA256_DIGEST_SIZE]) {
     if (!hex || !out_digest) return false;
     for (index = 0U; index < SHA256_DIGEST_SIZE; index++) {
         int high = hex_value(hex[index * 2U]);
-        int low = hex_value(hex[index * 2U + 1U]);
-        if (high < 0 || low < 0) return false;
+        int low;
+        /* One nibble at a time, because a short value's terminator is a byte the second read would
+           step over: converting both nibbles before checking either read one byte past the '\\0' of
+           every odd-length value, which is uninitialised memory in the caller's buffer. */
+        if (high < 0) return false;
+        low = hex_value(hex[index * 2U + 1U]);
+        if (low < 0) return false;
         parsed[index] = (uint8_t)((high << 4) | low);
     }
     /* Exactly 64 digits: a 63- or 65-digit value is a different thing, not this thing. */

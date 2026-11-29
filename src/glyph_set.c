@@ -54,6 +54,12 @@ bool glyph_set_write(const GlyphSetEntry *entries, unsigned count,
     memcpy(buffer + 16U, provenance, SHA256_DIGEST_SIZE);
     for (index = 0U; index < count; index++) {
         uint8_t *entry = buffer + GLYPH_SET_HEADER_SIZE + (size_t)index * GLYPH_SET_ENTRY_SIZE;
+        /* The reserved bytes are part of the format's contract ("13 3 reserved, zero"), and they are
+           the reason a set's digest can be compared across runs: leaving them uninitialised made the
+           digest depend on whatever the caller's buffer happened to hold. A fresh malloc returns zeroed
+           pages often enough to hide that, which is exactly how it was hidden until a valgrind run on
+           the reader's fixture reported "Syscall param write(buf) points to uninitialised byte(s)". */
+        memset(entry, 0, GLYPH_SET_ENTRY_SIZE);
         if (entries[index].mode > MAX_MODE) return false;
         /* Emitting an unaddressable codepoint would produce a file this module itself rejects. */
         if (!glyph_set_codepoint_is_addressable(entries[index].codepoint)) return false;

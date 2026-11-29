@@ -131,6 +131,27 @@ static void test_null_boundaries_are_tolerated(void **state) {
     assert_false(sha256_from_hex("abc", NULL));
 }
 
+/* A short value must be refused without reading the byte after its terminator. The defect this pins:
+   the parser converted both nibbles of a pair before checking either, so an odd-length value made the
+   second read step one byte past the '\\0' into uninitialised memory — invisible to the assertions
+   above (they already expected `false`) and caught only by the containerised valgrind gate. */
+static void test_short_values_stop_at_the_terminator(void **state) {
+    uint8_t parsed[SHA256_DIGEST_SIZE];
+    char odd[64];
+    size_t index;
+    (void)state;
+
+    memset(parsed, 0x5a, sizeof(parsed));
+    assert_false(sha256_from_hex("a", parsed));
+    assert_false(sha256_from_hex("abc", parsed));
+    assert_false(sha256_from_hex("12345", parsed));
+    /* 63 nibble-pairs minus one: the last pair is half-present. */
+    for (index = 0U; index < sizeof(odd) - 1U; index++) odd[index] = 'f';
+    odd[63] = '\0';
+    assert_false(sha256_from_hex(odd, parsed));
+    for (index = 0U; index < sizeof(parsed); index++) assert_int_equal(parsed[index], 0x5aU);
+}
+
 int main(void) {
     const struct CMUnitTest tests[] = {
         cmocka_unit_test(test_empty_string_matches_the_published_vector),
@@ -139,6 +160,7 @@ int main(void) {
         cmocka_unit_test(test_million_a_matches_the_published_vector),
         cmocka_unit_test(test_streaming_matches_one_shot_at_every_split),
         cmocka_unit_test(test_hex_round_trip_and_strict_parse),
+        cmocka_unit_test(test_short_values_stop_at_the_terminator),
         cmocka_unit_test(test_null_boundaries_are_tolerated)
     };
     return cmocka_run_group_tests(tests, NULL, NULL);
