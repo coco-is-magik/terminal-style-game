@@ -116,6 +116,32 @@ expected — the face covers ASCII, so ASCII is now drawn from Misaki's own bitm
 not be recorded as passing on this evidence.
 
 
-Nothing in the code was found incorrect. Every refusal observed was a documented rule firing on input
-that violated it; every green gate covers the work that landed. The two findings are about *reach*:
-one input file that cannot be consumed, and one acceptance gate that cannot run hermetically here.
+**Correction, same day.** The paragraph that stood here said no code was found incorrect. That was true
+of the first pass and false by the end of it: widening the leak gate found three defects, two of them in
+modules this programme wrote. They are recorded below, because a record that stops at "no code was found
+incorrect" would repeat the mistake the 3,191 figure made — a claim outliving its evidence.
+
+## Defects found by widening the leak gate
+
+The canonical gate covers two runners (`test-core`, `test-decal-io`) because this host's `-march=native`
+build emits AVX-512, which valgrind cannot execute (`vex amd64->IR: unhandled instruction`, `0x62` =
+EVEX, exit 132). Widening it to the fifteen glyph/text runners inside the same image — same mounts, same
+valgrind flags — found:
+
+| Defect | Where | Consequence |
+|---|---|---|
+| Entry bytes 13–15 never written | `glyph_set_write` | every set file carried 3 uninitialised bytes per glyph (21,513 for Misaki); determinism held only because fresh `malloc` returns zeroed pages |
+| Second nibble read before the first was validated | `sha256_from_hex` | an odd-length `sha256=` value read one byte past its terminator |
+| `<cmocka.h>` without the stdarg/stddef/setjmp preamble | 3 test files | invisible on the host, a hard compile error in the container image |
+
+The first is the one that matters: the format documents those bytes as "reserved, zero", and
+"byte-identical digest across runs and sessions" is a recorded verification — so the guarantee was
+resting on allocator behaviour. Mutation-verified both ways: with the `memset` removed and
+`MALLOC_PERTURB_=165` the Misaki digest is `48232812…`; with it, `5e85b3e4…` (the recorded value) under
+the same pattern. Regression tests pin both fixes: the writer must zero the reserved bytes in a buffer
+pre-filled with `0xA5`, and a short hex value must be refused without touching the output buffer.
+
+Also worth naming: a first attempt at widening ran valgrind over binaries that `make matrix`'s clean had
+deleted, so every "0 findings" was an absent-binary artefact. Every number above comes from a run that
+checked the binaries existed first, and the widened gate now reports **15/15 runners clean**.
+
